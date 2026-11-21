@@ -31,6 +31,8 @@ services:
           property: host
       - key: GEMINI_API_KEY
         sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
       - key: OPENWEATHER_API_KEY
         sync: false
 

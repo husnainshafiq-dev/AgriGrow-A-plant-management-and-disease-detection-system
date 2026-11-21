@@ -5,6 +5,15 @@ const geminiService = require("../services/geminiService");
 const asyncHandler = require("express-async-handler");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 
+// Fields a client must never set directly (ownership & system fields).
+// Prevents mass assignment, e.g. creating or moving an event into another user's calendar.
+const PROTECTED_FIELDS = ["user", "_id", "__v", "createdAt", "updatedAt"];
+const pickEditableFields = (body = {}) => {
+    const data = { ...body };
+    PROTECTED_FIELDS.forEach((key) => delete data[key]);
+    return data;
+};
+
 // @desc    Get calendar events for user
 // @route   GET /api/calendar
 // @access  Private
@@ -35,8 +44,8 @@ const getEvents = asyncHandler(async (req, res) => {
 // @access  Private
 const createEvent = asyncHandler(async (req, res) => {
     const eventData = {
-        user: req.user._id,
-        ...req.body
+        ...pickEditableFields(req.body),
+        user: req.user._id, // always the logged-in user, set last so it cannot be overridden
     };
 
     if (eventData.startDate) {
@@ -56,7 +65,7 @@ const createEvent = asyncHandler(async (req, res) => {
 const updateEvent = asyncHandler(async (req, res) => {
     const event = await CropCalendar.findOneAndUpdate(
         { _id: req.params.id, user: req.user._id },
-        req.body,
+        pickEditableFields(req.body),
         { new: true, runValidators: true }
     );
 

@@ -165,9 +165,12 @@ const saveField = asyncHandler(async (req, res) => {
 const getFields = asyncHandler(async (req, res) => {
     const userId = req.user?._id || req.user?.id;
 
-    const fields = await GeoField.find(
-        userId ? { user: userId, isActive: true } : { isActive: true }
-    )
+    // Anonymous visitors have no saved fields — never list other users' fields
+    if (!userId) {
+        return res.json({ success: true, count: 0, data: [] });
+    }
+
+    const fields = await GeoField.find({ user: userId, isActive: true })
         .sort({ createdAt: -1 })
         .select("-diseasePoints") // Exclude embedded disease points for list view
         .lean();
@@ -183,7 +186,13 @@ const getFields = asyncHandler(async (req, res) => {
 // GET /api/dashboard/fields/:id — Get single field
 // ============================================================
 const getField = asyncHandler(async (req, res) => {
-    const field = await GeoField.findById(req.params.id).lean();
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+        throw new AppError("Please log in to view this field", 401);
+    }
+
+    // Owner-only: another user's field is reported as "not found"
+    const field = await GeoField.findOne({ _id: req.params.id, user: userId }).lean();
 
     if (!field) {
         throw new AppError("Field not found", 404);
@@ -200,12 +209,19 @@ const getField = asyncHandler(async (req, res) => {
 // ============================================================
 const deleteField = asyncHandler(async (req, res) => {
     const { id } = req.params;
+    const userId = req.user?._id || req.user?.id;
 
-    if (id && mongoose.Types.ObjectId.isValid(id)) {
-        const field = await GeoField.findById(id);
-        if (field) {
-            await field.deleteOne();
-        }
+    if (!userId) {
+        throw new AppError("Please log in to delete a field", 401);
+    }
+
+    // Owner-only delete: never remove a field that belongs to someone else
+    const field = mongoose.Types.ObjectId.isValid(id)
+        ? await GeoField.findOneAndDelete({ _id: id, user: userId })
+        : null;
+
+    if (!field) {
+        throw new AppError("Field not found", 404);
     }
 
     res.json({
