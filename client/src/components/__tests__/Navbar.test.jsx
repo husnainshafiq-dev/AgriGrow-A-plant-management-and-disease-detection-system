@@ -31,6 +31,18 @@ describe("Navbar Component", () => {
         expect(screen.getByLabelText("Toggle Menu")).toBeInTheDocument();
     });
 
+    it("shows connection status before the AI model is ready", () => {
+        render(
+            <MemoryRouter>
+                <LanguageProvider>
+                    <Navbar modelReady={false} isOnline={false} />
+                </LanguageProvider>
+            </MemoryRouter>
+        );
+        expect(screen.getByText("nav.offline")).toBeInTheDocument();
+        expect(document.querySelector(".connection-status.offline")).toBeInTheDocument();
+    });
+
     it("toggles mobile drawer when hamburger button is clicked", () => {
         renderNavbar();
         const hamburger = screen.getByLabelText("Toggle Menu");

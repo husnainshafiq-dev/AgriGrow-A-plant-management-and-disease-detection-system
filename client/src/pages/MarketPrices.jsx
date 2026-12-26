@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -29,7 +29,7 @@ async function loadMarketList(url, setData) {
     }
 }
 
-export default function MarketPrices() {
+export default function MarketPrices({ isOnline }) {
     const { authHeaders, isAuthenticated, user } = useAuth();
     const { t } = useLanguage();
     const [prices, setPrices] = useState([]);
@@ -39,6 +39,7 @@ export default function MarketPrices() {
     const [loading, setLoading] = useState(true);
     const [marketConnection, setMarketConnection] = useState(navigator.onLine ? "loading" : "offline");
     const [savedAt, setSavedAt] = useState(null);
+    const previousAppOnline = useRef(isOnline);
 
     // Filters
     const [selectedCrop, setSelectedCrop] = useState("all");
@@ -168,6 +169,14 @@ export default function MarketPrices() {
     useEffect(() => {
         fetchHistory();
     }, [graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (isOnline && previousAppOnline.current === false) {
+            fetchData({ silent: true });
+            fetchHistory();
+        }
+        previousAppOnline.current = isOnline;
+    }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         const reloadMarket = () => {

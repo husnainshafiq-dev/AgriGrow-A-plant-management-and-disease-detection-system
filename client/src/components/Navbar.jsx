@@ -88,12 +88,10 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                     <LanguageSwitcher />
 
                     {/* Connection Status indicator */}
-                    {modelReady && (
-                        <div className={`connection-status ${isOnline ? "online" : "offline"}`}>
-                            <span className={isOnline ? "dot-online" : "dot-offline"} />
-                            <span className="status-text">{isOnline ? t("nav.online") : t("nav.offline")}</span>
-                        </div>
-                    )}
+                    <div className={`connection-status ${isOnline ? "online" : "offline"}`}>
+                        <span className={isOnline ? "dot-online" : "dot-offline"} />
+                        <span className="status-text">{isOnline ? t("nav.online") : t("nav.offline")}</span>
+                    </div>
 
                     {/* Install app btn */}
                     {installPrompt && (

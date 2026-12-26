@@ -25,6 +25,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 // Offline Support
 import { syncToServer } from "./offlineStorage";
 import { prefetchMarketSnapshot } from "./marketPriceCache";
+import useOnlineStatus from "./useOnlineStatus";
 import "./App.css";
 
 export default function App() {
@@ -36,7 +37,7 @@ export default function App() {
     const [loadingStatus, setLoadingStatus] = useState("Online detection available");
     const [offlineModelReady, setOfflineModelReady] = useState(false);
     const [installPrompt, setInstallPrompt] = useState(null);
-    const [isOnline, setIsOnline] = useState(navigator.onLine);
+    const isOnline = useOnlineStatus(syncToServer);
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -89,39 +90,6 @@ export default function App() {
             clearTimeout(pollTimer);
         };
     }, []);
-    /* ── online / offline detection + sync ─────────────────────── */
-    useEffect(() => {
-        const checkRealInternet = async () => {
-            if (!navigator.onLine) return false;
-            try {
-                await fetch("https://www.google.com/favicon.ico", { mode: 'no-cors', cache: 'no-store' });
-                return true;
-            } catch (e) {
-                return false;
-            }
-        };
-
-        const verifyOnline = async () => {
-            const reallyOnline = await checkRealInternet();
-            setIsOnline(reallyOnline);
-            if (reallyOnline) {
-                syncToServer().catch(() => {});
-            }
-        };
-
-        // Initial check and periodic polling to catch lying browsers
-        verifyOnline();
-        const interval = setInterval(verifyOnline, 10000);
-
-        window.addEventListener("online", verifyOnline);
-        window.addEventListener("offline", () => setIsOnline(false));
-        return () => {
-            clearInterval(interval);
-            window.removeEventListener("online", verifyOnline);
-            window.removeEventListener("offline", () => setIsOnline(false));
-        };
-    }, []);
-
     /* ── PWA install prompt ─────────────────────────────────────────────── */
     useEffect(() => {
         const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
@@ -241,7 +209,7 @@ export default function App() {
                         path="/market" 
                         element={
                             <ProtectedRoute>
-                                <MarketPrices />
+                                <MarketPrices isOnline={isOnline} />
                             </ProtectedRoute>
                         } 
                     />
