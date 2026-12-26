@@ -40,12 +40,18 @@ describe('offline detector availability', () => {
 
     it('removes upload and analyse controls when the app goes offline without a saved detector', async () => {
         const view = render(page(true));
+        expect(screen.getByRole('button', { name: 'Save for offline' })).toBeInTheDocument();
+        expect(screen.getByText(/Online detector/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Upload a leaf image' })).toBeInTheDocument();
 
         view.rerender(page(false));
         expect(await screen.findByText('Offline detector unavailable')).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Locked plant disease detector' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByText(/Turn on mobile data or Wi-Fi to use the online detector/i)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Save for offline' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Upload a leaf image' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Select Image to Analyse/i })).not.toBeInTheDocument();
+        expect(document.querySelector('input[type="file"]')).toBeNull();
     });
 
     it('does not trust an installed marker when the saved model cannot load', async () => {

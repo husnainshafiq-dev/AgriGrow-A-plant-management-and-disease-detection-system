@@ -191,21 +191,66 @@
     font-size: 0.64rem;
 }
 
-.offline-detector-unavailable {
-    padding: 22px;
-    border: 1px solid rgba(251, 191, 36, 0.35);
-    border-radius: 16px;
-    background: rgba(120, 53, 15, 0.16);
-    color: #fef3c7;
+.detector-locked-card {
+    max-width: 600px;
+    margin: 0 auto 30px;
+    padding: 38px 28px;
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 22px;
+    background: linear-gradient(145deg, rgba(49, 35, 27, 0.8), rgba(15, 23, 42, 0.86));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    line-height: 1.5;
+    align-items: center;
+    gap: 10px;
 }
 
-.offline-detector-unavailable span {
+.detector-lock-icon {
+    width: 60px;
+    height: 60px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 18px;
+    background: rgba(251, 191, 36, 0.1);
+    font-size: 1.8rem;
+}
+
+.detector-lock-label {
+    color: #fbbf24;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.detector-locked-card h3 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: 1.35rem;
+}
+
+.detector-locked-card p {
+    max-width: 440px;
+    margin: 0;
     color: #cbd5e1;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.detector-mode-label {
+    display: inline-flex;
+    margin: 8px 0;
+    padding: 5px 11px;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.1);
+    color: #7dd3fc;
+    font-size: 0.76rem;
+    font-weight: 700;
 }
 
 @media (max-width: 720px) {

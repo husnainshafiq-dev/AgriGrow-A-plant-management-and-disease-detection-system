@@ -296,6 +296,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
         const f = e.dataTransfer?.files?.[0];
         if (f) handleFile(f);
     };
+    const detectorLocked = !isOnline && offlineReadiness !== "ready";
 
     return (
         <div className="home-container">
@@ -405,23 +406,25 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                     </div>
                 )}
 
-                {/* Upload card */}
-                <section className="card glass-panel" style={{ maxWidth: "600px", margin: "0 auto 30px" }}>
+                {/* Detector */}
+                {detectorLocked ? (
+                    <section className="detector-locked-card glass-panel" role="status" aria-label="Locked plant disease detector" aria-disabled="true">
+                        <span className="detector-lock-icon" aria-hidden="true">🔒</span>
+                        <span className="detector-lock-label">Detector locked</span>
+                        <h3>{offlineReadiness === "checking" ? "Checking saved detector…" : "Offline detector unavailable"}</h3>
+                        <p>{offlineReadiness === "checking"
+                            ? "Checking the saved model before enabling analysis."
+                            : "Turn on mobile data or Wi-Fi to use the online detector. While online, select Save for offline to download the model for use without internet."}</p>
+                    </section>
+                ) : (
+                <section className="card glass-panel detector-upload-card" style={{ maxWidth: "600px", margin: "0 auto 30px" }}>
                     <div className="card-header text-center mb-4">
                         <h3 className="section-title">Plant Disease Detector</h3>
-                        <p className="text-dim">{!isOnline && offlineReadiness !== "ready"
-                            ? "Offline analysis needs the detector saved on this device."
-                            : "Drag & drop a leaf image for instant AI analysis."}</p>
+                        <span className="detector-mode-label">{isOnline ? "🌐 Online detector" : "📥 Saved offline detector"}</span>
+                        <p className="text-dim">{isOnline
+                            ? "Upload a leaf image to analyse it with online detection."
+                            : "Upload a leaf image to analyse it with the saved offline model."}</p>
                     </div>
-                    {!isOnline && offlineReadiness !== "ready" ? (
-                        <div className="offline-detector-unavailable" role="status">
-                            <strong>{offlineReadiness === "checking" ? "Checking offline detector…" : "Offline detector unavailable"}</strong>
-                            <span>{offlineReadiness === "checking"
-                                ? "Checking the saved model before enabling analysis."
-                                : "Connect to the internet, then select Save for offline to download the detector before analysing leaves without internet."}</span>
-                        </div>
-                    ) : (
-                    <>
                     <div
                         className={`dropzone${dragOver ? " drag-over" : ""}`}
                         onClick={() => inputRef.current?.click()}
@@ -474,12 +477,11 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                             "🔬 Analyse Leaf"
                         )}
                     </button>
-                    </>
-                    )}
                 </section>
+                )}
 
                 {/* Result card */}
-                {result && (
+                {result && !detectorLocked && (
                     <section className="card result-card glass-panel" ref={resultRef} style={{ maxWidth: "700px", margin: "0 auto 30px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                             <span className={`badge ${(result.is_healthy ?? result.isHealthy) ? "badge-ok" : "badge-warn"}`}>
