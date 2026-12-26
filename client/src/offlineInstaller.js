@@ -106,7 +106,8 @@ export async function downloadOfflineAssets(onProgress) {
         .flatMap((group) => group.paths || [])
         .map((path) => `/model/${path}`);
 
-    const assetUrls = [CLASS_NAMES_URL, `/models/plant-disease/model.json`, ...shardPaths, ...alternateShardPaths];
+    const requiredAssetUrls = [CLASS_NAMES_URL, ...shardPaths];
+    const optionalAssetUrls = [`/models/plant-disease/model.json`, ...alternateShardPaths];
 
     let downloadedBytes = manifestBuffer.byteLength;
     const report = () => onProgress?.(
@@ -120,7 +121,11 @@ export async function downloadOfflineAssets(onProgress) {
     };
     report();
 
-    for (const url of assetUrls) {
+    for (const url of requiredAssetUrls) {
+        await cacheWithProgress(cache, url, progress);
+    }
+
+    for (const url of optionalAssetUrls) {
         try {
             await cacheWithProgress(cache, url, progress);
         } catch (e) {
@@ -143,16 +148,15 @@ export async function downloadOfflineAssets(onProgress) {
         } catch (e) {}
     }
 
-    localStorage.setItem(OFFLINE_MODEL_VERSION_KEY, OFFLINE_MODEL_VERSION);
     onProgress?.(0.95);
 
     // Compile and persist model into IndexedDB immediately
-    try {
-        const { loadOfflineModel } = await import("./offlineModel");
-        await loadOfflineModel();
-    } catch (compileErr) {
-        console.warn("⚠️ [OFFLINE INSTALLER] Initial compile note:", compileErr.message);
+    const { loadOfflineModel, isModelLoaded } = await import("./offlineModel");
+    const model = await loadOfflineModel();
+    if (!model || !isModelLoaded()) {
+        throw new Error("Offline detector could not initialize. Please retry the download.");
     }
+    localStorage.setItem(OFFLINE_MODEL_VERSION_KEY, OFFLINE_MODEL_VERSION);
 
     onProgress?.(1);
 }

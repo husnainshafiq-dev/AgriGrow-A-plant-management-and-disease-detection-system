@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext";
 import { saveOfflineScan, syncToServer } from "../offlineStorage";
@@ -26,12 +26,45 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
     const [offlineInstalled, setOfflineInstalled] = useState(isOfflineModelMarkedInstalled);
+    const [offlineReadiness, setOfflineReadiness] = useState(() => isOfflineModelMarkedInstalled() ? "checking" : "missing");
     const [offlineDownloadProgress, setOfflineDownloadProgress] = useState(null);
 
     const inputRef = useRef(null);
     const resultRef = useRef(null);
 
+    useEffect(() => {
+        if (isOnline) return;
+        if (!isOfflineModelMarkedInstalled()) {
+            setOfflineInstalled(false);
+            setOfflineReadiness("missing");
+            onOfflineModelReady?.(false);
+            return;
+        }
+
+        let active = true;
+        setOfflineReadiness("checking");
+        import("../offlineModel")
+            .then(async ({ loadOfflineModel, isModelLoaded }) => {
+                const model = await loadOfflineModel(undefined, { offlineOnly: true });
+                if (!active) return;
+                const ready = Boolean(model && isModelLoaded());
+                setOfflineReadiness(ready ? "ready" : "missing");
+                setOfflineInstalled(ready);
+                onOfflineModelReady?.(ready);
+                if (!ready) localStorage.removeItem("agrigrow_model_version");
+            })
+            .catch(() => {
+                if (!active) return;
+                setOfflineReadiness("missing");
+                setOfflineInstalled(false);
+                onOfflineModelReady?.(false);
+                localStorage.removeItem("agrigrow_model_version");
+            });
+        return () => { active = false; };
+    }, [isOnline, onOfflineModelReady]);
+
     const handleFile = useCallback((f) => {
+        if (!isOnline && offlineReadiness !== "ready") return;
         const msg = validate(f);
         if (msg) { showError(msg); return; }
         setFile(f);
@@ -39,7 +72,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
         const reader = new FileReader();
         reader.onload = (e) => setPreview(e.target.result);
         reader.readAsDataURL(f);
-    }, []);
+    }, [isOnline, offlineReadiness]);
 
     const clearFile = () => {
         setFile(null);
@@ -76,6 +109,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 setOfflineDownloadProgress(Math.max(1, Math.round(fraction * 100)));
             });
             setOfflineInstalled(true);
+            setOfflineReadiness("ready");
             onOfflineModelReady?.(true);
         } catch (err) {
             console.error("[OFFLINE MODEL] Installation failed:", err);
@@ -125,7 +159,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
     };
 
     const handlePredict = async () => {
-        if (!file) return;
+        if (!file || (!isOnline && offlineReadiness !== "ready")) return;
         setLoading(true);
         setError(null);
         setResult(null);
@@ -175,7 +209,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
         }
     };
     const handleOfflinePredict = async () => {
-        if (!offlineInstalled && !isOnline) {
+        if (offlineReadiness !== "ready" && !isOnline) {
             showError("Offline detector is not installed. Connect to the internet to download it.");
             return;
         }
@@ -361,7 +395,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                     </section>
                 )}
 
-                {!isOnline && offlineInstalled && (
+                {!isOnline && offlineReadiness === "ready" && (
                     <div className="offline-ready-note">
                         <span className="offline-ready-check">✓</span>
                         <span>
@@ -375,8 +409,19 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 <section className="card glass-panel" style={{ maxWidth: "600px", margin: "0 auto 30px" }}>
                     <div className="card-header text-center mb-4">
                         <h3 className="section-title">Plant Disease Detector</h3>
-                        <p className="text-dim">Drag & drop a leaf image for instant AI analysis.</p>
+                        <p className="text-dim">{!isOnline && offlineReadiness !== "ready"
+                            ? "Offline analysis needs the detector saved on this device."
+                            : "Drag & drop a leaf image for instant AI analysis."}</p>
                     </div>
+                    {!isOnline && offlineReadiness !== "ready" ? (
+                        <div className="offline-detector-unavailable" role="status">
+                            <strong>{offlineReadiness === "checking" ? "Checking offline detector…" : "Offline detector unavailable"}</strong>
+                            <span>{offlineReadiness === "checking"
+                                ? "Checking the saved model before enabling analysis."
+                                : "Connect to the internet, then select Save for offline to download the detector before analysing leaves without internet."}</span>
+                        </div>
+                    ) : (
+                    <>
                     <div
                         className={`dropzone${dragOver ? " drag-over" : ""}`}
                         onClick={() => inputRef.current?.click()}
@@ -429,6 +474,8 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                             "🔬 Analyse Leaf"
                         )}
                     </button>
+                    </>
+                    )}
                 </section>
 
                 {/* Result card */}

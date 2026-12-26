@@ -428,7 +428,7 @@ if (typeof window !== "undefined" && typeof caches !== "undefined") {
 }
 
 /* ── Custom Fetch for TF.js Model Assets ────────────────────── */
-export async function customModelFetch(input, init) {
+async function cachedModelResponse(input) {
     const urlStr = typeof input === "string" ? input : input?.url || "";
     if (typeof caches !== "undefined") {
         try {
@@ -445,7 +445,17 @@ export async function customModelFetch(input, init) {
             console.warn("⚠️ [OFFLINE MODEL] Cache API check note:", cErr);
         }
     }
-    return fetch(input, init);
+    return null;
+}
+
+export async function customModelFetch(input, init) {
+    return (await cachedModelResponse(input)) || fetch(input, init);
+}
+
+async function cachedOnlyModelFetch(input) {
+    const response = await cachedModelResponse(input);
+    if (!response) throw new Error("Offline detector file is missing from this device");
+    return response;
 }
 
 /* ── Public API ─────────────────────────────────────────────── */
@@ -462,7 +472,7 @@ export function isModelLoaded() {
 
 let loadingPromise = null;
 
-export async function loadOfflineModel(onProgress) {
+export async function loadOfflineModel(onProgress, { offlineOnly = false } = {}) {
     const state = getState();
     
     // If already loaded, return immediately
@@ -524,13 +534,14 @@ export async function loadOfflineModel(onProgress) {
             try {
                 console.log(`⏳ [OFFLINE MODEL] Fetching model via customModelFetch: ${NETWORK_URL}`);
                 networkModel = await tf.loadGraphModel(NETWORK_URL, {
-                    fetchFunc: customModelFetch,
+                    fetchFunc: offlineOnly ? cachedOnlyModelFetch : customModelFetch,
                     onProgress: (fraction) => {
                         const downloadProgress = 0.05 + (fraction * 0.85);
                         onProgress?.(Math.min(downloadProgress, 0.9));
                     },
                 });
             } catch (cacheFetchErr) {
+                if (offlineOnly) throw cacheFetchErr;
                 console.warn("⚠️ [OFFLINE MODEL] Cache-assisted load failed, attempting direct fetch:", cacheFetchErr.message);
                 // 3. Fallback: Direct clean fetch bypassing cache
                 networkModel = await tf.loadGraphModel(NETWORK_URL, {
@@ -568,15 +579,16 @@ export async function loadOfflineModel(onProgress) {
             state.model = networkModel;
             state.classNames = classes;
             localStorage.setItem("agrigrow_class_names", JSON.stringify(classes));
-            localStorage.setItem("agrigrow_model_version", MODEL_VERSION);
 
             // Persist to IndexedDB
             try {
                 await networkModel.save(INDEXEDDB_URL);
+                localStorage.setItem("agrigrow_model_version", MODEL_VERSION);
                 console.log("✅ [OFFLINE MODEL] Successfully persisted model to IndexedDB.");
             } catch (sErr) {
                 console.warn("⚠️ [OFFLINE MODEL] IndexedDB save warning:", sErr.message);
             }
+            if (offlineOnly) localStorage.setItem("agrigrow_model_version", MODEL_VERSION);
 
             const totalTime = ((performance.now() - startTime) / 1000).toFixed(2);
             console.log(`✨ [OFFLINE MODEL] Load successful in ${totalTime}s.`);
