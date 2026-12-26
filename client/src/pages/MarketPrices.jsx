@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import PriceChart from "../components/PriceChart";
-import { getCachedMarketResponse, saveMarketResponse, MARKET_CACHE_URLS } from "../marketPriceCache";
+import { getCachedMarketResponse, getLocalMarketResponse, saveMarketResponse, MARKET_CACHE_URLS } from "../marketPriceCache";
 import "./MarketPrices.css";
 
 const { latest: LATEST_URL, trends: TRENDS_URL, crops: CROPS_URL, mandis: MANDIS_URL } = MARKET_CACHE_URLS;
@@ -56,13 +56,13 @@ async function loadMarketList(url, setData, { allowNetwork = true, onCached, isC
 export default function MarketPrices({ isOnline }) {
     const { authHeaders, isAuthenticated, user } = useAuth();
     const { t } = useLanguage();
-    const [prices, setPrices] = useState([]);
-    const [trends, setTrends] = useState([]);
-    const [crops, setCrops] = useState([]);
-    const [mandis, setMandis] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [prices, setPrices] = useState(() => getLocalMarketResponse(LATEST_URL)?.data || []);
+    const [trends, setTrends] = useState(() => getLocalMarketResponse(TRENDS_URL)?.data || []);
+    const [crops, setCrops] = useState(() => getLocalMarketResponse(CROPS_URL)?.data || []);
+    const [mandis, setMandis] = useState(() => getLocalMarketResponse(MANDIS_URL)?.data || []);
+    const [loading, setLoading] = useState(() => isOnline !== false && navigator.onLine && !getLocalMarketResponse(LATEST_URL));
     const [marketConnection, setMarketConnection] = useState(isOnline === false || !navigator.onLine ? "offline" : "loading");
-    const [savedAt, setSavedAt] = useState(null);
+    const [savedAt, setSavedAt] = useState(() => getLocalMarketResponse(LATEST_URL)?.savedAt || null);
     const previousAppOnline = useRef(isOnline);
     const dataRequestId = useRef(0);
     const historyRequestId = useRef(0);
@@ -72,7 +72,7 @@ export default function MarketPrices({ isOnline }) {
     const [graphCrop, setGraphCrop] = useState("wheat");
     const [selectedProvince, setSelectedProvince] = useState("all");
     const [selectedMandi, setSelectedMandi] = useState("all");
-    const [priceHistory, setPriceHistory] = useState([]);
+    const [priceHistory, setPriceHistory] = useState(() => getLocalMarketResponse(MARKET_CACHE_URLS.defaultHistory)?.data || []);
     const [historyLoading, setHistoryLoading] = useState(false);
 
     // Report Rate Form
@@ -111,7 +111,7 @@ export default function MarketPrices({ isOnline }) {
         const requestId = ++dataRequestId.current;
         const isCurrent = () => requestId === dataRequestId.current;
         const allowNetwork = !offline && isOnline !== false && navigator.onLine;
-        if (!silent) setLoading(true);
+        if (!silent) setLoading(allowNetwork && !getLocalMarketResponse(LATEST_URL));
         try {
             const [latest] = await Promise.all([
                 loadMarketList(LATEST_URL, setPrices, {
@@ -180,12 +180,13 @@ export default function MarketPrices({ isOnline }) {
         const isCurrent = () => requestId === historyRequestId.current;
         const allowNetwork = !offline && isOnline !== false && navigator.onLine;
         const cropToFetch = graphCrop || "wheat";
-        setHistoryLoading(true);
         try {
             let url = `/api/market/prices/crop/${cropToFetch}?days=30`;
             if (selectedProvince !== "all") url += `&province=${selectedProvince}`;
             if (selectedMandi !== "all") url += `&market=${encodeURIComponent(selectedMandi)}`;
-            setPriceHistory([]);
+            const local = getLocalMarketResponse(url);
+            setPriceHistory(local?.data || []);
+            setHistoryLoading(allowNetwork && !local);
             await loadMarketList(url, setPriceHistory, {
                 allowNetwork, isCurrent,
                 onCached: () => setHistoryLoading(false),

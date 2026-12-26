@@ -6,8 +6,10 @@ const marketCache = vi.hoisted(() => new Map());
 vi.mock('../../marketPriceCache', () => ({
     MARKET_CACHE_URLS: {
         latest: '/api/market/prices/latest', trends: '/api/market/prices/trends',
-        crops: '/api/market/crops', mandis: '/api/market/mandis'
+        crops: '/api/market/crops', mandis: '/api/market/mandis',
+        defaultHistory: '/api/market/prices/crop/wheat?days=30'
     },
+    getLocalMarketResponse: vi.fn((key) => marketCache.get(key) || null),
     getCachedMarketResponse: vi.fn(async (key) => marketCache.get(key) || null),
     saveMarketResponse: vi.fn(async (key, data) => {
         marketCache.set(key, { data, savedAt: '2026-12-25T10:00:00.000Z' });
@@ -458,6 +460,29 @@ describe('MarketPrices', () => {
         view.rerender(<BrowserRouter><MarketPrices isOnline={false} /></BrowserRouter>);
         expect(await screen.findByText('Offline mode')).toBeInTheDocument();
         expect(screen.getByText('Vehari Mandi')).toBeInTheDocument();
+        expect(screen.queryByText('Loading historical price logs...')).not.toBeInTheDocument();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('keeps saved AMIS rates and history visible after leaving and reopening the market page offline', async () => {
+        const savedRate = {
+            _id: 'saved', cropName: 'wheat', market: 'Vehari Mandi', province: 'Punjab',
+            price: { average: 4000, unit: 'per_100kg' }, date: '2026-12-24T08:00:00.000Z'
+        };
+        marketCache.set('/api/market/prices/latest', { data: [savedRate], savedAt: '2026-12-25T10:00:00.000Z' });
+        marketCache.set('/api/market/prices/crop/wheat?days=30', { data: [savedRate], savedAt: '2026-12-25T10:00:00.000Z' });
+        onlineSpy.mockReturnValue(false);
+        global.fetch.mockClear();
+
+        const firstVisit = render(<BrowserRouter><MarketPrices isOnline={false} /></BrowserRouter>);
+        expect(screen.getByText('Vehari Mandi')).toBeInTheDocument();
+        expect(screen.queryByText('Fetching local mandi prices...')).not.toBeInTheDocument();
+        expect(screen.queryByText('Loading historical price logs...')).not.toBeInTheDocument();
+
+        firstVisit.unmount();
+        render(<BrowserRouter><MarketPrices isOnline={false} /></BrowserRouter>);
+        expect(screen.getByText('Vehari Mandi')).toBeInTheDocument();
+        expect(screen.queryByText('Fetching local mandi prices...')).not.toBeInTheDocument();
         expect(screen.queryByText('Loading historical price logs...')).not.toBeInTheDocument();
         expect(global.fetch).not.toHaveBeenCalled();
     });
