@@ -15,6 +15,7 @@ const cron = require("node-cron");
 const config = require("../config/env");
 const logger = require("../utils/logger");
 const { scrapeAmisPrices } = require("../services/marketPriceScraper");
+const MarketPrice = require("../models/MarketPrice");
 
 // Default: 6:00 AM every day. Override via MARKET_PRICE_CRON in .env.
 const CRON_EXPR = process.env.MARKET_PRICE_CRON || "0 6 * * *";
@@ -23,12 +24,20 @@ const TIMEZONE = "Asia/Karachi";
 let task = null;
 let lastRunAt = null;
 let lastResult = null;
+let runningScrape = null;
 
 /**
  * Run the scraper once, with logging. Safe to call manually
  * (e.g. for a "Run now" admin button or a test).
  */
-async function runOnce() {
+function runOnce() {
+    if (runningScrape) return runningScrape;
+    runningScrape = runScrape();
+    runningScrape.finally(() => { runningScrape = null; });
+    return runningScrape;
+}
+
+async function runScrape() {
     lastRunAt = new Date();
     try {
         const result = await scrapeAmisPrices();
@@ -41,6 +50,16 @@ async function runOnce() {
         );
         return lastResult;
     }
+}
+
+async function catchUpIfStale() {
+    const latest = await MarketPrice.findOne({ source: "amis-scraper" })
+        .sort({ date: -1 })
+        .select("date")
+        .lean();
+    if (latest && Date.now() - new Date(latest.date).getTime() < 24 * 60 * 60 * 1000) return;
+    logger.info("⏰ [market-price-cron] AMIS data is stale; running a startup catch-up scrape");
+    await runOnce();
 }
 
 /**
@@ -70,6 +89,9 @@ function startMarketPriceCron() {
     logger.info(
         `⏰ [market-price-cron] scheduled "${CRON_EXPR}" (${TIMEZONE}) — task is live`
     );
+
+    // Free hosting can sleep through the 6 AM cron tick. Catch up after wake-up.
+    catchUpIfStale().catch((err) => logger.error(`AMIS startup catch-up failed: ${err.message}`));
 
     return task;
 }

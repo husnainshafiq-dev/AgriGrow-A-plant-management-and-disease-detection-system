@@ -226,7 +226,7 @@ describe('MarketPrices', () => {
         fireEvent.click(refreshBtn);
 
         await waitFor(() => {
-            expect(global.fetch).toHaveBeenCalledWith('/api/market/prices/latest', { cache: 'no-store' });
+            expect(global.fetch).toHaveBeenCalledWith('/api/market/prices/latest', expect.objectContaining({ cache: 'no-store' }));
             expect(screen.getByText(/Market prices updated! Checked latest mandi logs./i)).toBeInTheDocument();
         });
     });
@@ -428,7 +428,7 @@ describe('MarketPrices', () => {
             : Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [] }) }));
 
         const view = render(<BrowserRouter><MarketPrices isOnline={false} /></BrowserRouter>);
-        expect(await screen.findByText('Live market data unavailable')).toBeInTheDocument();
+        expect(await screen.findByText('Offline mode')).toBeInTheDocument();
 
         const currentRate = { ...savedRate, _id: 'current', market: 'Lahore Mandi' };
         global.fetch.mockImplementation((url) => Promise.resolve({
@@ -438,7 +438,28 @@ describe('MarketPrices', () => {
         view.rerender(<BrowserRouter><MarketPrices isOnline={true} /></BrowserRouter>);
 
         expect(await screen.findByText('Lahore Mandi')).toBeInTheDocument();
-        await waitFor(() => expect(screen.queryByText('Live market data unavailable')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByText('Offline mode')).not.toBeInTheDocument());
+    });
+
+    it('shows saved rates and history immediately when the app detects offline during stalled requests', async () => {
+        const savedRate = {
+            _id: 'saved', cropName: 'wheat', market: 'Vehari Mandi', province: 'Punjab',
+            price: { average: 4000, unit: 'per_100kg' }, date: '2026-12-24T08:00:00.000Z'
+        };
+        marketCache.set('/api/market/prices/latest', { data: [savedRate], savedAt: '2026-12-25T10:00:00.000Z' });
+        marketCache.set('/api/market/prices/crop/wheat?days=30', { data: [savedRate], savedAt: '2026-12-25T10:00:00.000Z' });
+        global.fetch.mockImplementation(() => new Promise(() => {}));
+
+        const view = render(<BrowserRouter><MarketPrices isOnline={true} /></BrowserRouter>);
+        expect(await screen.findByText('Vehari Mandi')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Loading historical price logs...')).not.toBeInTheDocument());
+
+        global.fetch.mockClear();
+        view.rerender(<BrowserRouter><MarketPrices isOnline={false} /></BrowserRouter>);
+        expect(await screen.findByText('Offline mode')).toBeInTheDocument();
+        expect(screen.getByText('Vehari Mandi')).toBeInTheDocument();
+        expect(screen.queryByText('Loading historical price logs...')).not.toBeInTheDocument();
+        expect(global.fetch).not.toHaveBeenCalled();
     });
 });
 

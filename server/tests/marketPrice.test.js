@@ -95,6 +95,22 @@ describe('Market Price API', () => {
         });
     });
 
+    describe('GET /api/market/prices/crop/:cropName', () => {
+        it('returns the last recorded prices when the scraper has no entries in the current 30 days', async () => {
+            const recordedAt = new Date(Date.now() - 70 * 24 * 60 * 60 * 1000);
+            await MarketPrice.create({
+                cropName: 'wheat', market: 'Vehari Mandi', province: 'Punjab',
+                price: { average: 4000, unit: 'per_100kg' },
+                isVerified: true, source: 'amis-scraper', date: recordedAt
+            });
+
+            const res = await request(app).get('/api/market/prices/crop/wheat?days=30');
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toHaveLength(1);
+            expect(res.body.data[0].market).toBe('Vehari Mandi');
+        });
+    });
+
     describe('GET /api/market/prices', () => {
         it('should fetch prices with pagination', async () => {
             for (let i = 0; i < 15; i++) {

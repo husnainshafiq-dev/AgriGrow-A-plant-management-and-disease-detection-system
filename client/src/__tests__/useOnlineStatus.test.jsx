@@ -37,14 +37,14 @@ describe("useOnlineStatus", () => {
         expect(result.current).toBe(false);
     });
 
-    it("stops a stalled internet check after two seconds", async () => {
+    it("stops a stalled internet check after 1.5 seconds", async () => {
         global.fetch.mockImplementation((_url, { signal }) => new Promise((_resolve, reject) => {
             signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
         }));
         const { result } = renderHook(() => useOnlineStatus());
         expect(result.current).toBe(true);
 
-        await act(async () => vi.advanceTimersByTimeAsync(2000));
+        await act(async () => vi.advanceTimersByTimeAsync(1500));
         expect(result.current).toBe(false);
     });
 
@@ -54,7 +54,7 @@ describe("useOnlineStatus", () => {
         await act(async () => Promise.resolve());
         expect(result.current).toBe(false);
 
-        await act(async () => vi.advanceTimersByTimeAsync(3000));
+        await act(async () => vi.advanceTimersByTimeAsync(2000));
         expect(result.current).toBe(true);
         expect(global.fetch).toHaveBeenCalledTimes(2);
     });

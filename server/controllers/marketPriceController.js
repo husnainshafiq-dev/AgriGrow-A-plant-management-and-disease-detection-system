@@ -194,17 +194,24 @@ const getCropPriceHistory = asyncHandler(async (req, res) => {
     await seedSampleDataIfEmpty();
     const { cropName } = req.params;
     const { province, market, days = 30 } = req.query;
+    const daysWindow = Math.max(1, Math.min(365, Number(days) || 30));
 
     const filter = {
         cropName: cropName.toLowerCase(),
         ...visiblePriceFilter(),
-        date: { $gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) },
     };
 
     if (province) filter.province = province;
     if (market) filter.market = market;
 
-    const history = await MarketPrice.find(filter)
+    const mostRecent = await MarketPrice.findOne(filter).sort({ date: -1 }).select("date").lean();
+    if (!mostRecent) {
+        return sendSuccess(res, 200, `Price history for ${cropName} retrieved`, []);
+    }
+
+    const endDate = new Date(mostRecent.date);
+    const startDate = new Date(endDate.getTime() - daysWindow * 24 * 60 * 60 * 1000);
+    const history = await MarketPrice.find({ ...filter, date: { $gte: startDate, $lte: endDate } })
         .sort({ date: 1 })
         .select("date price market province source");
 

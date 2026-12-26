@@ -6,6 +6,7 @@ export const MARKET_CACHE_URLS = {
     trends: "/api/market/prices/trends",
     crops: "/api/market/crops",
     mandis: "/api/market/mandis",
+    defaultHistory: "/api/market/prices/crop/wheat?days=30",
 };
 
 function openMarketDb() {

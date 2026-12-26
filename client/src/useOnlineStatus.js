@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
 const PROBE_URL = "https://www.google.com/favicon.ico";
-const PROBE_TIMEOUT_MS = 2000;
-const ONLINE_CHECK_INTERVAL_MS = 5000;
-const OFFLINE_CHECK_INTERVAL_MS = 3000;
+const PROBE_TIMEOUT_MS = 1500;
+const ONLINE_CHECK_INTERVAL_MS = 2500;
+const OFFLINE_CHECK_INTERVAL_MS = 2000;
 
 export default function useOnlineStatus(onReconnect) {
     const [isOnline, setIsOnline] = useState(() => navigator.onLine);
@@ -59,6 +59,7 @@ export default function useOnlineStatus(onReconnect) {
             const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
             try {
                 await fetch(PROBE_URL, {
+                    method: "HEAD",
                     mode: "no-cors",
                     cache: "no-store",
                     signal: controller.signal,
@@ -96,6 +97,7 @@ export default function useOnlineStatus(onReconnect) {
         window.addEventListener("offline", onOffline);
         window.addEventListener("focus", onVisible);
         document.addEventListener("visibilitychange", onVisible);
+        navigator.connection?.addEventListener?.("change", onVisible);
 
         return () => {
             stopped = true;
@@ -105,6 +107,7 @@ export default function useOnlineStatus(onReconnect) {
             window.removeEventListener("offline", onOffline);
             window.removeEventListener("focus", onVisible);
             document.removeEventListener("visibilitychange", onVisible);
+            navigator.connection?.removeEventListener?.("change", onVisible);
         };
     }, [onReconnect]);
 

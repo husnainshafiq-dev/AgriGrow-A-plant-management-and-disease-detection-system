@@ -7,22 +7,46 @@ import { getCachedMarketResponse, saveMarketResponse, MARKET_CACHE_URLS } from "
 import "./MarketPrices.css";
 
 const { latest: LATEST_URL, trends: TRENDS_URL, crops: CROPS_URL, mandis: MANDIS_URL } = MARKET_CACHE_URLS;
+const MARKET_REQUEST_TIMEOUT_MS = 12000;
 
-async function loadMarketList(url, setData) {
+async function fetchMarketWithTimeout(url, options = {}) {
+    const controller = new AbortController();
+    let timeout;
+    try {
+        return await Promise.race([
+            fetch(url, { ...options, signal: controller.signal }),
+            new Promise((_, reject) => {
+                timeout = setTimeout(() => {
+                    controller.abort();
+                    reject(new Error("Market request timed out"));
+                }, MARKET_REQUEST_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function loadMarketList(url, setData, { allowNetwork = true, onCached, isCurrent = () => true } = {}) {
     const cached = await getCachedMarketResponse(url);
-    if (Array.isArray(cached?.data)) setData(cached.data);
+    if (Array.isArray(cached?.data) && isCurrent()) {
+        setData(cached.data);
+        onCached?.();
+    }
 
-    if (!navigator.onLine) return { live: false, cached };
+    if (!allowNetwork) return { live: false, cached };
 
     try {
-        const response = await fetch(url, { cache: "no-store" });
+        const response = await fetchMarketWithTimeout(url, { cache: "no-store" });
         if (!response.ok) throw new Error(`Market request failed: ${response.status}`);
         const payload = await response.json();
         if (!Array.isArray(payload.data)) throw new Error("Invalid market response");
 
-        setData(payload.data);
-        // Keep the last useful snapshot when the server has no records yet.
-        if (payload.data.length > 0) await saveMarketResponse(url, payload.data);
+        if (isCurrent()) {
+            setData(payload.data);
+            // Keep the last useful snapshot when the server has no records yet.
+            if (payload.data.length > 0) await saveMarketResponse(url, payload.data);
+        }
         return { live: true, cached };
     } catch {
         return { live: false, cached };
@@ -37,9 +61,11 @@ export default function MarketPrices({ isOnline }) {
     const [crops, setCrops] = useState([]);
     const [mandis, setMandis] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [marketConnection, setMarketConnection] = useState(navigator.onLine ? "loading" : "offline");
+    const [marketConnection, setMarketConnection] = useState(isOnline === false || !navigator.onLine ? "offline" : "loading");
     const [savedAt, setSavedAt] = useState(null);
     const previousAppOnline = useRef(isOnline);
+    const dataRequestId = useRef(0);
+    const historyRequestId = useRef(0);
 
     // Filters
     const [selectedCrop, setSelectedCrop] = useState("all");
@@ -81,29 +107,36 @@ export default function MarketPrices({ isOnline }) {
         setVisibleCount(INITIAL_VISIBLE_COUNT);
     }, [selectedCrop, selectedProvince, selectedMandi, activeTab]);
 
-    const fetchData = async ({ silent = false } = {}) => {
+    const fetchData = async ({ silent = false, offline = false } = {}) => {
+        const requestId = ++dataRequestId.current;
+        const isCurrent = () => requestId === dataRequestId.current;
+        const allowNetwork = !offline && isOnline !== false && navigator.onLine;
         if (!silent) setLoading(true);
         try {
             const [latest] = await Promise.all([
-                loadMarketList(LATEST_URL, setPrices),
-                loadMarketList(TRENDS_URL, setTrends),
-                loadMarketList(CROPS_URL, setCrops),
-                loadMarketList(MANDIS_URL, setMandis),
+                loadMarketList(LATEST_URL, setPrices, {
+                    allowNetwork, isCurrent,
+                    onCached: () => setLoading(false),
+                }),
+                loadMarketList(TRENDS_URL, setTrends, { allowNetwork, isCurrent }),
+                loadMarketList(CROPS_URL, setCrops, { allowNetwork, isCurrent }),
+                loadMarketList(MANDIS_URL, setMandis, { allowNetwork, isCurrent }),
             ]);
+            if (!isCurrent()) return false;
             setSavedAt(latest.cached?.savedAt || null);
-            setMarketConnection(latest.live ? "live" : navigator.onLine ? "unavailable" : "offline");
+            setMarketConnection(latest.live ? "live" : allowNetwork ? "unavailable" : "offline");
             if (latest.live) setLastRefreshed(new Date());
             return latest.live;
         } finally {
-            if (!silent) setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
     };
 
     const fetchMyPrices = async () => {
-        if (!isAuthenticated || !navigator.onLine) return;
+        if (!isAuthenticated || isOnline === false || !navigator.onLine) return;
         setMyPricesLoading(true);
         try {
-            const res = await fetch("/api/market/my-prices", {
+            const res = await fetchMarketWithTimeout("/api/market/my-prices", {
                 headers: {
                     ...authHeaders()
                 },
@@ -121,11 +154,11 @@ export default function MarketPrices({ isOnline }) {
     };
 
     const fetchModerationQueue = async (filterStatus = moderationFilter) => {
-        if (!isAdmin || !navigator.onLine) return;
+        if (!isAdmin || isOnline === false || !navigator.onLine) return;
         setModerationLoading(true);
         try {
             const query = filterStatus && filterStatus !== "all" ? `?status=${filterStatus}` : "";
-            const res = await fetch(`/api/market/moderation-queue${query}`, {
+            const res = await fetchMarketWithTimeout(`/api/market/moderation-queue${query}`, {
                 headers: {
                     ...authHeaders()
                 },
@@ -142,7 +175,10 @@ export default function MarketPrices({ isOnline }) {
         }
     };
 
-    const fetchHistory = async () => {
+    const fetchHistory = async ({ offline = false } = {}) => {
+        const requestId = ++historyRequestId.current;
+        const isCurrent = () => requestId === historyRequestId.current;
+        const allowNetwork = !offline && isOnline !== false && navigator.onLine;
         const cropToFetch = graphCrop || "wheat";
         setHistoryLoading(true);
         try {
@@ -150,9 +186,12 @@ export default function MarketPrices({ isOnline }) {
             if (selectedProvince !== "all") url += `&province=${selectedProvince}`;
             if (selectedMandi !== "all") url += `&market=${encodeURIComponent(selectedMandi)}`;
             setPriceHistory([]);
-            await loadMarketList(url, setPriceHistory);
+            await loadMarketList(url, setPriceHistory, {
+                allowNetwork, isCurrent,
+                onCached: () => setHistoryLoading(false),
+            });
         } finally {
-            setHistoryLoading(false);
+            if (isCurrent()) setHistoryLoading(false);
         }
     };
 
@@ -171,9 +210,16 @@ export default function MarketPrices({ isOnline }) {
     }, [graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        if (isOnline && previousAppOnline.current === false) {
-            fetchData({ silent: true });
-            fetchHistory();
+        if (isOnline !== previousAppOnline.current) {
+            if (isOnline === false) {
+                setMyPricesLoading(false);
+                setModerationLoading(false);
+                fetchData({ silent: true, offline: true });
+                fetchHistory({ offline: true });
+            } else if (isOnline === true && previousAppOnline.current === false) {
+                fetchData({ silent: true });
+                fetchHistory();
+            }
         }
         previousAppOnline.current = isOnline;
     }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,7 +243,7 @@ export default function MarketPrices({ isOnline }) {
         let active = true;
         let retrying = false;
         const retryMarket = async () => {
-            if (!active || retrying || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (!active || retrying || isOnline === false || !navigator.onLine || document.visibilityState === "hidden") return;
             retrying = true;
             try {
                 const live = await fetchData({ silent: true });
@@ -219,7 +265,20 @@ export default function MarketPrices({ isOnline }) {
             window.removeEventListener("focus", retryMarket);
             document.removeEventListener("visibilitychange", onVisible);
         };
-    }, [marketConnection, graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [marketConnection, graphCrop, selectedProvince, selectedMandi, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const newestPriceTime = prices.reduce((latest, price) => Math.max(latest, Date.parse(price.date) || 0), 0);
+    useEffect(() => {
+        if (marketConnection !== "live" || isOnline === false || !newestPriceTime) return;
+        if (Date.now() - newestPriceTime < 24 * 60 * 60 * 1000) return;
+
+        // The server may be completing a missed AMIS scrape after waking up.
+        const timer = setTimeout(() => {
+            fetchData({ silent: true });
+            fetchHistory();
+        }, 12000);
+        return () => clearTimeout(timer);
+    }, [marketConnection, newestPriceTime, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleReportPriceSubmit = async (e) => {
         e.preventDefault();
@@ -495,6 +554,8 @@ export default function MarketPrices({ isOnline }) {
     const hasMore = filteredPrices.length > visibleCount;
     const isExpanded = visibleCount > INITIAL_VISIBLE_COUNT;
     const savedAtLabel = savedAt ? new Date(savedAt).toLocaleString() : null;
+    const historyLatestTime = priceHistory.reduce((latest, entry) => Math.max(latest, Date.parse(entry.date) || 0), 0);
+    const historyIsOld = historyLatestTime && Date.now() - historyLatestTime > 30 * 24 * 60 * 60 * 1000;
 
     if (!isAuthenticated) {
         return (
@@ -537,6 +598,9 @@ export default function MarketPrices({ isOnline }) {
                         <h2>{t("market.title")}</h2>
                         <div className="header-meta">
                             <p className="text-dim">Mandi prices tracking across Pakistan</p>
+                            {newestPriceTime > 0 && (
+                                <span className="text-dim">Latest recorded rate: {new Date(newestPriceTime).toLocaleDateString()}</span>
+                            )}
                             {marketConnection === "live" && lastRefreshed && (
                                 <span className="live-sync-indicator" title="Time of last price update check">
                                     <span className="pulse-dot"></span>
@@ -749,7 +813,11 @@ export default function MarketPrices({ isOnline }) {
                 <div className="price-chart-card glass-panel">
                     <div className="chart-header">
                         <h3>Price Fluctuation History</h3>
-                        <span className="crop-details-lbl">{graphCrop.toUpperCase()} history (Last 30 days)</span>
+                        <span className="crop-details-lbl">
+                            {graphCrop.toUpperCase()} history ({historyIsOld
+                                ? `last recorded ${new Date(historyLatestTime).toLocaleDateString()}`
+                                : "Last 30 days"})
+                        </span>
                     </div>
 
                     {historyLoading ? (
@@ -860,7 +928,7 @@ export default function MarketPrices({ isOnline }) {
                                                         <td><span className="province-tag">{p.province}</span></td>
                                                         <td>{formatPriceRange(p.price)}</td>
                                                         <td className="price-avg-cell">₨ {(p.price?.average || 0).toLocaleString()} <span className="unit-label">{formatPriceUnitName(p.price?.unit)}</span></td>
-                                                        <td>{new Date(p.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
+                                                        <td>{new Date(p.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</td>
                                                         {canDeleteAny && (
                                                             <td className="action-cell">
                                                                 <button
