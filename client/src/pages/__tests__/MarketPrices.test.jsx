@@ -391,5 +391,30 @@ describe('MarketPrices', () => {
         expect(await screen.findByText(/No mandi rates have been saved on this device yet/i)).toBeInTheDocument();
         expect(screen.getByText(/No mandi rates available yet/i)).toBeInTheDocument();
     });
+
+    it('clears the saved-data banner when the market server recovers without a browser online event', async () => {
+        const cachedRate = {
+            _id: 'old-rate', cropName: 'wheat', market: 'Vehari Mandi', province: 'Punjab',
+            price: { average: 4000, unit: 'per_100kg' }, date: '2026-12-24T08:00:00.000Z'
+        };
+        marketCache.set('/api/market/prices/latest', { data: [cachedRate], savedAt: '2026-12-25T10:00:00.000Z' });
+        global.fetch.mockImplementation((url) => url.includes('/prices/latest')
+            ? Promise.reject(new Error('Market API temporarily unavailable'))
+            : Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [] }) }));
+
+        render(<BrowserRouter><MarketPrices /></BrowserRouter>);
+        expect(await screen.findByText('Live market data unavailable')).toBeInTheDocument();
+        expect(screen.getByText('Vehari Mandi')).toBeInTheDocument();
+
+        const currentRate = { ...cachedRate, _id: 'new-rate', market: 'Multan Mandi' };
+        global.fetch.mockImplementation((url) => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: url.includes('/prices/latest') ? [currentRate] : [] })
+        }));
+        fireEvent.focus(window);
+
+        expect(await screen.findByText('Multan Mandi')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Live market data unavailable')).not.toBeInTheDocument());
+    });
 });
 

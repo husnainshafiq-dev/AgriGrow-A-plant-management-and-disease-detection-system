@@ -80,8 +80,8 @@ export default function MarketPrices() {
         setVisibleCount(INITIAL_VISIBLE_COUNT);
     }, [selectedCrop, selectedProvince, selectedMandi, activeTab]);
 
-    const fetchData = async () => {
-        setLoading(true);
+    const fetchData = async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const [latest] = await Promise.all([
                 loadMarketList(LATEST_URL, setPrices),
@@ -94,7 +94,7 @@ export default function MarketPrices() {
             if (latest.live) setLastRefreshed(new Date());
             return latest.live;
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 
@@ -181,6 +181,36 @@ export default function MarketPrices() {
             window.removeEventListener("offline", reloadMarket);
         };
     }, [graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (marketConnection !== "offline" && marketConnection !== "unavailable") return;
+
+        let active = true;
+        let retrying = false;
+        const retryMarket = async () => {
+            if (!active || retrying || !navigator.onLine || document.visibilityState === "hidden") return;
+            retrying = true;
+            try {
+                const live = await fetchData({ silent: true });
+                if (active && live) await fetchHistory();
+            } finally {
+                retrying = false;
+            }
+        };
+
+        const interval = setInterval(retryMarket, 15000);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") retryMarket();
+        };
+        window.addEventListener("focus", retryMarket);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            active = false;
+            clearInterval(interval);
+            window.removeEventListener("focus", retryMarket);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    }, [marketConnection, graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleReportPriceSubmit = async (e) => {
         e.preventDefault();
@@ -550,10 +580,10 @@ export default function MarketPrices() {
                         <strong>{marketConnection === "offline" ? "Offline mode" : "Live market data unavailable"}</strong>
                         <span>
                             {prices.length > 0
-                                ? `${savedAtLabel ? `Showing mandi rates saved on this device on ${savedAtLabel}` : "Showing mandi rates last loaded in this session"}. ${marketConnection === "offline" ? "Turn on mobile data or Wi-Fi" : "Retry when the market server is available"} to get the latest AMIS prices.`
+                                ? `${savedAtLabel ? `Showing mandi rates saved on this device on ${savedAtLabel}` : "Showing mandi rates last loaded in this session"}. ${marketConnection === "offline" ? "Turn on mobile data or Wi-Fi to get the latest AMIS prices." : "The app is retrying automatically for the latest AMIS prices."}`
                                 : marketConnection === "offline"
                                     ? "No mandi rates have been saved on this device yet. Turn on mobile data or Wi-Fi, then open Market Prices to save them for offline use."
-                                    : "No saved mandi rates are available on this device. Retry when the market server is available."}
+                                    : "No saved mandi rates are available on this device. The app is retrying the market server automatically."}
                         </span>
                     </div>
                 )}
