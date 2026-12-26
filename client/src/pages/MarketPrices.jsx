@@ -3,61 +3,42 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import PriceChart from "../components/PriceChart";
+import { getCachedMarketResponse, saveMarketResponse, MARKET_CACHE_URLS } from "../marketPriceCache";
 import "./MarketPrices.css";
 
-const FALLBACK_PRICES = [
-    { id: "f-1", cropName: "wheat", market: "Multan Mandi", province: "Punjab", price: { average: 3950, min: 3800, max: 4100, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-2", cropName: "wheat", market: "Lahore Mandi", province: "Punjab", price: { average: 4050, min: 3900, max: 4200, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-3", cropName: "cotton", market: "Bahawalpur Mandi", province: "Punjab", price: { average: 8200, min: 7800, max: 8600, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-4", cropName: "rice", market: "Gujranwala Mandi", province: "Punjab", price: { average: 5600, min: 5200, max: 6000, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-5", cropName: "sugarcane", market: "Faisalabad Mandi", province: "Punjab", price: { average: 440, min: 420, max: 470, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-6", cropName: "maize", market: "Sahiwal Mandi", province: "Punjab", price: { average: 2550, min: 2400, max: 2700, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-7", cropName: "potato", market: "Okara Mandi", province: "Punjab", price: { average: 95, min: 85, max: 110, unit: "per_kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-8", cropName: "onion", market: "Hyderabad Mandi", province: "Sindh", price: { average: 180, min: 160, max: 210, unit: "per_kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-9", cropName: "tomato", market: "Peshawar Mandi", province: "KPK", price: { average: 140, min: 120, max: 165, unit: "per_kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-    { id: "f-10", cropName: "wheat", market: "Quetta Mandi", province: "Balochistan", price: { average: 4150, min: 4000, max: 4300, unit: "per_40kg" }, isVerified: true, source: "live-mandi", date: new Date().toISOString() },
-];
+const { latest: LATEST_URL, trends: TRENDS_URL, crops: CROPS_URL, mandis: MANDIS_URL } = MARKET_CACHE_URLS;
 
-const FALLBACK_TRENDS = [
-    { cropName: "wheat", price: 3950, changePct: 2.5, unit: "per_40kg" },
-    { cropName: "cotton", price: 8200, changePct: -1.2, unit: "per_40kg" },
-    { cropName: "rice", price: 5600, changePct: 4.1, unit: "per_40kg" },
-    { cropName: "sugarcane", price: 440, changePct: 0.0, unit: "per_40kg" },
-];
+async function loadMarketList(url, setData) {
+    const cached = await getCachedMarketResponse(url);
+    if (Array.isArray(cached?.data)) setData(cached.data);
 
-const FALLBACK_CROPS = ["wheat", "cotton", "rice", "sugarcane", "maize", "potato", "onion", "tomato"];
-const FALLBACK_MANDIS = ["Multan Mandi", "Lahore Mandi", "Faisalabad Mandi", "Gujranwala Mandi", "Hyderabad Mandi", "Peshawar Mandi", "Quetta Mandi"];
+    if (!navigator.onLine) return { live: false, cached };
 
-function generateFallbackHistory(cropName) {
-    const basePrices = {
-        wheat: 3950, cotton: 8200, rice: 5600, sugarcane: 440,
-        maize: 2550, potato: 95, onion: 180, tomato: 140
-    };
-    const base = basePrices[cropName?.toLowerCase()] || 3000;
-    const history = [];
-    const today = new Date();
-    for (let i = 29; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(today.getDate() - i);
-        const variance = Math.sin(i / 3) * (base * 0.04) + ((i % 5) - 2) * (base * 0.01);
-        history.push({
-            date: d.toISOString(),
-            price: { average: Math.round(base + variance) },
-            market: "Main Mandi",
-            province: "Punjab"
-        });
+    try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Market request failed: ${response.status}`);
+        const payload = await response.json();
+        if (!Array.isArray(payload.data)) throw new Error("Invalid market response");
+
+        setData(payload.data);
+        // Keep the last useful snapshot when the server has no records yet.
+        if (payload.data.length > 0) await saveMarketResponse(url, payload.data);
+        return { live: true, cached };
+    } catch {
+        return { live: false, cached };
     }
-    return history;
 }
 
 export default function MarketPrices() {
     const { authHeaders, isAuthenticated, user } = useAuth();
     const { t } = useLanguage();
-    const [prices, setPrices] = useState(FALLBACK_PRICES);
-    const [trends, setTrends] = useState(FALLBACK_TRENDS);
-    const [crops, setCrops] = useState(FALLBACK_CROPS);
-    const [mandis, setMandis] = useState(FALLBACK_MANDIS);
+    const [prices, setPrices] = useState([]);
+    const [trends, setTrends] = useState([]);
+    const [crops, setCrops] = useState([]);
+    const [mandis, setMandis] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [marketConnection, setMarketConnection] = useState(navigator.onLine ? "loading" : "offline");
+    const [savedAt, setSavedAt] = useState(null);
 
     // Filters
     const [selectedCrop, setSelectedCrop] = useState("all");
@@ -90,7 +71,7 @@ export default function MarketPrices() {
     const [actionFeedback, setActionFeedback] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
     const [scrapingLive, setScrapingLive] = useState(false);
-    const [lastRefreshed, setLastRefreshed] = useState(() => new Date());
+    const [lastRefreshed, setLastRefreshed] = useState(null);
 
     const INITIAL_VISIBLE_COUNT = 10;
     const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
@@ -102,54 +83,23 @@ export default function MarketPrices() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            // Latest prices
-            const pricesRes = await fetch("/api/market/prices/latest");
-            if (pricesRes.ok) {
-                const data = await pricesRes.json();
-                setPrices(data.data && data.data.length > 0 ? data.data : FALLBACK_PRICES);
-            } else {
-                setPrices(FALLBACK_PRICES);
-            }
-
-            // Trends
-            const trendsRes = await fetch("/api/market/prices/trends");
-            if (trendsRes.ok) {
-                const data = await trendsRes.json();
-                setTrends(data.data && data.data.length > 0 ? data.data : FALLBACK_TRENDS);
-            } else {
-                setTrends(FALLBACK_TRENDS);
-            }
-
-            // Distinct crops
-            const cropsRes = await fetch("/api/market/crops");
-            if (cropsRes.ok) {
-                const data = await cropsRes.json();
-                setCrops(data.data && data.data.length > 0 ? data.data : FALLBACK_CROPS);
-            } else {
-                setCrops(FALLBACK_CROPS);
-            }
-
-            // Distinct mandis
-            const mandisRes = await fetch("/api/market/mandis");
-            if (mandisRes.ok) {
-                const data = await mandisRes.json();
-                setMandis(data.data && data.data.length > 0 ? data.data : FALLBACK_MANDIS);
-            } else {
-                setMandis(FALLBACK_MANDIS);
-            }
-        } catch (err) {
-            console.error("Failed to fetch market data:", err);
-            setPrices(FALLBACK_PRICES);
-            setTrends(FALLBACK_TRENDS);
-            setCrops(FALLBACK_CROPS);
-            setMandis(FALLBACK_MANDIS);
+            const [latest] = await Promise.all([
+                loadMarketList(LATEST_URL, setPrices),
+                loadMarketList(TRENDS_URL, setTrends),
+                loadMarketList(CROPS_URL, setCrops),
+                loadMarketList(MANDIS_URL, setMandis),
+            ]);
+            setSavedAt(latest.cached?.savedAt || null);
+            setMarketConnection(latest.live ? "live" : navigator.onLine ? "unavailable" : "offline");
+            if (latest.live) setLastRefreshed(new Date());
+            return latest.live;
         } finally {
             setLoading(false);
         }
     };
 
     const fetchMyPrices = async () => {
-        if (!isAuthenticated) return;
+        if (!isAuthenticated || !navigator.onLine) return;
         setMyPricesLoading(true);
         try {
             const res = await fetch("/api/market/my-prices", {
@@ -170,7 +120,7 @@ export default function MarketPrices() {
     };
 
     const fetchModerationQueue = async (filterStatus = moderationFilter) => {
-        if (!isAdmin) return;
+        if (!isAdmin || !navigator.onLine) return;
         setModerationLoading(true);
         try {
             const query = filterStatus && filterStatus !== "all" ? `?status=${filterStatus}` : "";
@@ -198,21 +148,8 @@ export default function MarketPrices() {
             let url = `/api/market/prices/crop/${cropToFetch}?days=30`;
             if (selectedProvince !== "all") url += `&province=${selectedProvince}`;
             if (selectedMandi !== "all") url += `&market=${encodeURIComponent(selectedMandi)}`;
-
-            const res = await fetch(url);
-            if (res.ok) {
-                const data = await res.json();
-                if (data.data && data.data.length > 0) {
-                    setPriceHistory(data.data);
-                } else {
-                    setPriceHistory(generateFallbackHistory(cropToFetch));
-                }
-            } else {
-                setPriceHistory(generateFallbackHistory(cropToFetch));
-            }
-        } catch (err) {
-            console.error("Failed to fetch price history:", err);
-            setPriceHistory(generateFallbackHistory(cropToFetch));
+            setPriceHistory([]);
+            await loadMarketList(url, setPriceHistory);
         } finally {
             setHistoryLoading(false);
         }
@@ -230,6 +167,19 @@ export default function MarketPrices() {
 
     useEffect(() => {
         fetchHistory();
+    }, [graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        const reloadMarket = () => {
+            fetchData();
+            fetchHistory();
+        };
+        window.addEventListener("online", reloadMarket);
+        window.addEventListener("offline", reloadMarket);
+        return () => {
+            window.removeEventListener("online", reloadMarket);
+            window.removeEventListener("offline", reloadMarket);
+        };
     }, [graphCrop, selectedProvince, selectedMandi]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleReportPriceSubmit = async (e) => {
@@ -387,16 +337,17 @@ export default function MarketPrices() {
         setRefreshing(true);
         setActionFeedback(null);
         try {
-            await Promise.all([
+            const [live] = await Promise.all([
                 fetchData(),
                 fetchHistory(),
                 isAuthenticated ? fetchMyPrices() : Promise.resolve(),
                 isAdmin ? fetchModerationQueue() : Promise.resolve(),
             ]);
-            setLastRefreshed(new Date());
             setActionFeedback({
-                type: "success",
-                text: "Market prices updated! Checked latest mandi logs."
+                type: live ? "success" : "error",
+                text: live
+                    ? "Market prices updated! Checked latest mandi logs."
+                    : "Live prices are unavailable. Showing saved rates if available; turn on data and try again."
             });
         } catch (err) {
             console.error("Refresh failed:", err);
@@ -411,6 +362,7 @@ export default function MarketPrices() {
     };
 
     const handleSyncLiveData = async () => {
+        if (!navigator.onLine) return;
         setScrapingLive(true);
         setActionFeedback(null);
         try {
@@ -433,16 +385,17 @@ export default function MarketPrices() {
                     });
                 }
             }
-            await Promise.all([
+            const [live] = await Promise.all([
                 fetchData(), 
                 fetchHistory(), 
                 isAdmin ? fetchModerationQueue() : Promise.resolve()
             ]);
-            setLastRefreshed(new Date());
-            if (!syncedSuccess) {
+            if (!syncedSuccess || !live) {
                 setActionFeedback({
-                    type: "success",
-                    text: "Market prices updated! Checked latest mandi records."
+                    type: live ? "success" : "error",
+                    text: live
+                        ? "Market prices updated! Checked latest mandi records."
+                        : "Live prices are unavailable. Showing saved rates if available."
                 });
             }
         } catch (err) {
@@ -502,6 +455,7 @@ export default function MarketPrices() {
     const displayedPrices = filteredPrices.slice(0, visibleCount);
     const hasMore = filteredPrices.length > visibleCount;
     const isExpanded = visibleCount > INITIAL_VISIBLE_COUNT;
+    const savedAtLabel = savedAt ? new Date(savedAt).toLocaleString() : null;
 
     if (!isAuthenticated) {
         return (
@@ -544,7 +498,7 @@ export default function MarketPrices() {
                         <h2>{t("market.title")}</h2>
                         <div className="header-meta">
                             <p className="text-dim">Mandi prices tracking across Pakistan</p>
-                            {lastRefreshed && (
+                            {marketConnection === "live" && lastRefreshed && (
                                 <span className="live-sync-indicator" title="Time of last price update check">
                                     <span className="pulse-dot"></span>
                                     Updated: {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -556,7 +510,7 @@ export default function MarketPrices() {
                         <button
                             type="button"
                             onClick={handleSyncLiveData}
-                            disabled={scrapingLive || refreshing}
+                            disabled={scrapingLive || refreshing || !navigator.onLine}
                             className="btn-sync-live admin-sync-btn"
                             title="Trigger live web scrape from AMIS Punjab (Government Portal)"
                             aria-label="Sync Live AMIS"
@@ -567,7 +521,7 @@ export default function MarketPrices() {
                         <button
                             type="button"
                             onClick={handleManualRefresh}
-                            disabled={refreshing || loading}
+                            disabled={refreshing || loading || marketConnection === "offline"}
                             className="refresh-prices-btn"
                             title="Check for any price updates"
                             aria-label="Refresh Prices"
@@ -584,11 +538,25 @@ export default function MarketPrices() {
                                 }
                             }} 
                             className="btn-primary report-price-btn"
+                            disabled={marketConnection !== "live"}
                         >
                             📢 {t("market.reportPrice")}
                         </button>
                     </div>
                 </div>
+
+                {(marketConnection === "offline" || marketConnection === "unavailable") && (
+                    <div className="market-offline-banner" role="status">
+                        <strong>{marketConnection === "offline" ? "Offline mode" : "Live market data unavailable"}</strong>
+                        <span>
+                            {prices.length > 0
+                                ? `${savedAtLabel ? `Showing mandi rates saved on this device on ${savedAtLabel}` : "Showing mandi rates last loaded in this session"}. ${marketConnection === "offline" ? "Turn on mobile data or Wi-Fi" : "Retry when the market server is available"} to get the latest AMIS prices.`
+                                : marketConnection === "offline"
+                                    ? "No mandi rates have been saved on this device yet. Turn on mobile data or Wi-Fi, then open Market Prices to save them for offline use."
+                                    : "No saved mandi rates are available on this device. Retry when the market server is available."}
+                        </span>
+                    </div>
+                )}
 
                 {/* Report Rate Modal */}
                 {reportOpen && (
@@ -826,7 +794,7 @@ export default function MarketPrices() {
                             </div>
                         ) : filteredPrices.length === 0 ? (
                             <div className="empty-state">
-                                <p>No mandi rate logs match your current filter selection.</p>
+                                <p>{prices.length === 0 ? "No mandi rates available yet." : "No mandi rate logs match your current filter selection."}</p>
                             </div>
                         ) : (
                             <>

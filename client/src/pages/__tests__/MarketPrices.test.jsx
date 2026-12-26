@@ -2,8 +2,22 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import MarketPrices from '../MarketPrices';
 
+const marketCache = vi.hoisted(() => new Map());
+vi.mock('../../marketPriceCache', () => ({
+    MARKET_CACHE_URLS: {
+        latest: '/api/market/prices/latest', trends: '/api/market/prices/trends',
+        crops: '/api/market/crops', mandis: '/api/market/mandis'
+    },
+    getCachedMarketResponse: vi.fn(async (key) => marketCache.get(key) || null),
+    saveMarketResponse: vi.fn(async (key, data) => {
+        marketCache.set(key, { data, savedAt: '2026-12-25T10:00:00.000Z' });
+        return true;
+    })
+}));
+
 let currentUser = { id: 'farmer-1', email: 'farmer@agrigrow.com', role: 'farmer' };
 let mockIsAuthenticated = true;
+let onlineSpy;
 
 // Mock contexts
 vi.mock('../../context/AuthContext', () => ({
@@ -35,6 +49,9 @@ describe('MarketPrices', () => {
 
     beforeEach(() => {
         currentUser = { id: 'farmer-1', email: 'farmer@agrigrow.com', role: 'farmer' };
+        mockIsAuthenticated = true;
+        marketCache.clear();
+        onlineSpy = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
 
         global.fetch = vi.fn((url, options = {}) => {
             if (url.includes('/api/market/prices/latest')) {
@@ -200,6 +217,7 @@ describe('MarketPrices', () => {
 
         const refreshBtn = await screen.findByRole('button', { name: /Refresh Prices/i });
         expect(refreshBtn).toBeInTheDocument();
+        await waitFor(() => expect(refreshBtn).toBeEnabled());
         expect(screen.getByText(/Updated:/i)).toBeInTheDocument();
 
         // Clear previous fetch calls
@@ -208,7 +226,7 @@ describe('MarketPrices', () => {
         fireEvent.click(refreshBtn);
 
         await waitFor(() => {
-            expect(global.fetch).toHaveBeenCalledWith('/api/market/prices/latest');
+            expect(global.fetch).toHaveBeenCalledWith('/api/market/prices/latest', { cache: 'no-store' });
             expect(screen.getByText(/Market prices updated! Checked latest mandi logs./i)).toBeInTheDocument();
         });
     });
@@ -224,6 +242,7 @@ describe('MarketPrices', () => {
 
         const syncBtn = await screen.findByRole('button', { name: /Sync Live AMIS/i });
         expect(syncBtn).toBeInTheDocument();
+        await waitFor(() => expect(syncBtn).toBeEnabled());
 
         global.fetch.mockImplementation((url, options = {}) => {
             if (url.includes('/api/market/scrape-now') && options.method === 'POST') {
@@ -324,6 +343,53 @@ describe('MarketPrices', () => {
         expect(screen.getByText(/Log In to View Market Prices/i)).toBeInTheDocument();
         expect(screen.queryByText(/Punjab Mandis/i)).not.toBeInTheDocument();
         mockIsAuthenticated = true;
+    });
+
+    it('shows previously fetched AMIS rates offline without inventing replacement prices', async () => {
+        const amisRate = {
+            _id: 'amis-1', cropName: 'wheat', market: 'Vehari Mandi', province: 'Punjab',
+            price: { min: 3900, max: 4100, average: 4000, unit: 'per_100kg' },
+            source: 'amis-scraper', isVerified: true, date: '2026-12-24T08:00:00.000Z'
+        };
+        global.fetch.mockImplementation((url) => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: url.includes('/prices/latest') ? [amisRate] : [] })
+        }));
+
+        const view = render(<BrowserRouter><MarketPrices /></BrowserRouter>);
+        await waitFor(() => expect(marketCache.get('/api/market/prices/latest')?.data).toEqual([amisRate]));
+        view.unmount();
+
+        onlineSpy.mockReturnValue(false);
+        global.fetch.mockRejectedValue(new Error('Offline'));
+        global.fetch.mockClear();
+        render(<BrowserRouter><MarketPrices /></BrowserRouter>);
+
+        expect(await screen.findByText('Vehari Mandi')).toBeInTheDocument();
+        expect(screen.getByText('Offline mode')).toBeInTheDocument();
+        expect(screen.getByText(/Turn on mobile data or Wi-Fi to get the latest AMIS prices/i)).toBeInTheDocument();
+        expect(screen.queryByText('Lahore Mandi')).not.toBeInTheDocument();
+        expect(global.fetch).not.toHaveBeenCalledWith('/api/market/prices/latest', expect.anything());
+
+        const refreshedRate = { ...amisRate, _id: 'amis-2', market: 'Multan Mandi', price: { ...amisRate.price, average: 4300 } };
+        onlineSpy.mockReturnValue(true);
+        global.fetch.mockImplementation((url) => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: url.includes('/prices/latest') ? [refreshedRate] : [] })
+        }));
+        fireEvent.online(window);
+
+        expect(await screen.findByText('Multan Mandi')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Offline mode')).not.toBeInTheDocument());
+        expect(marketCache.get('/api/market/prices/latest')?.data).toEqual([refreshedRate]);
+    });
+
+    it('explains how to get prices when the device is offline before any rates were saved', async () => {
+        onlineSpy.mockReturnValue(false);
+        render(<BrowserRouter><MarketPrices /></BrowserRouter>);
+
+        expect(await screen.findByText(/No mandi rates have been saved on this device yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/No mandi rates available yet/i)).toBeInTheDocument();
     });
 });
 

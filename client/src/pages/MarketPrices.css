@@ -71,6 +71,23 @@
     flex-wrap: wrap;
 }
 
+.market-offline-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: -10px 0 24px;
+    padding: 14px 18px;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 12px;
+    background: rgba(120, 53, 15, 0.25);
+    color: #fef3c7;
+    line-height: 1.5;
+}
+
+.market-offline-banner strong {
+    color: #fbbf24;
+}
+
 .refresh-prices-btn {
     padding: 9px 18px;
     font-size: 13.5px;

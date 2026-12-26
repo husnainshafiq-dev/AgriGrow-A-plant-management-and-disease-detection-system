@@ -24,6 +24,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 
 // Offline Support
 import { syncToServer } from "./offlineStorage";
+import { prefetchMarketSnapshot } from "./marketPriceCache";
 import "./App.css";
 
 export default function App() {
@@ -36,6 +37,13 @@ export default function App() {
     const [offlineModelReady, setOfflineModelReady] = useState(false);
     const [installPrompt, setInstallPrompt] = useState(null);
     const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        prefetchMarketSnapshot();
+        window.addEventListener("online", prefetchMarketSnapshot);
+        return () => window.removeEventListener("online", prefetchMarketSnapshot);
+    }, [isAuthenticated]);
 
     /* Check API health. The offline TensorFlow model loads only when the user needs offline detection. */
     useEffect(() => {

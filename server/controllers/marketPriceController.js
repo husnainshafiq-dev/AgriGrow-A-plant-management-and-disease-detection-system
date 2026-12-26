@@ -21,12 +21,16 @@ const MarketPrice = require("../models/MarketPrice");
 const asyncHandler = require("express-async-handler");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 const logger = require("../utils/logger");
+const visiblePriceFilter = () => process.env.ENABLE_SEED_DATA === "true"
+    ? { isVerified: true }
+    : { isVerified: true, source: { $ne: "seed-data" } };
 
 // ------------------------------------------------------------
-// Seed baseline sample data if collection is empty
+// Seed baseline sample data only when explicitly enabled for demos
 // ------------------------------------------------------------
-// Ensures market price charts and lists are never empty on fresh deployments
+// Production displays real stored rates, even if that means an empty list.
 const seedSampleDataIfEmpty = async () => {
+    if (process.env.ENABLE_SEED_DATA !== "true") return;
     try {
         const count = await MarketPrice.countDocuments();
         if (count > 0) return;
@@ -107,7 +111,7 @@ const getPrices = asyncHandler(async (req, res) => {
     await seedSampleDataIfEmpty();
 
     const { crop, market, province, dateFrom, dateTo, sort, page = 1, limit = 20 } = req.query;
-    const filter = { isVerified: true };
+    const filter = visiblePriceFilter();
 
     if (crop) filter.cropName = crop.toLowerCase();
     if (market) filter.market = market;
@@ -145,7 +149,7 @@ const getLatestPrices = asyncHandler(async (req, res) => {
     await seedSampleDataIfEmpty();
 
     const pipeline = [
-        { $match: { isVerified: true } },
+        { $match: visiblePriceFilter() },
         { $sort: { cropName: 1, market: 1, date: -1 } },
         {
             $group: {
@@ -193,7 +197,7 @@ const getCropPriceHistory = asyncHandler(async (req, res) => {
 
     const filter = {
         cropName: cropName.toLowerCase(),
-        isVerified: true,
+        ...visiblePriceFilter(),
         date: { $gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) },
     };
 
@@ -218,7 +222,7 @@ const getTrends = asyncHandler(async (req, res) => {
     sevenDaysAgo.setDate(today.getDate() - 7);
 
     const cropGroupLatest = await MarketPrice.aggregate([
-        { $match: { isVerified: true } },
+        { $match: visiblePriceFilter() },
         { $sort: { cropName: 1, date: -1 } },
         {
             $group: {
@@ -231,7 +235,7 @@ const getTrends = asyncHandler(async (req, res) => {
     ]);
 
     const cropGroupWeekly = await MarketPrice.aggregate([
-        { $match: { isVerified: true, date: { $lte: sevenDaysAgo } } },
+        { $match: { ...visiblePriceFilter(), date: { $lte: sevenDaysAgo } } },
         { $sort: { cropName: 1, date: -1 } },
         {
             $group: {
@@ -265,7 +269,7 @@ const getTrends = asyncHandler(async (req, res) => {
 // @access  Public
 const getCropsList = asyncHandler(async (req, res) => {
     await seedSampleDataIfEmpty();
-    const crops = await MarketPrice.distinct("cropName", { isVerified: true });
+    const crops = await MarketPrice.distinct("cropName", visiblePriceFilter());
     sendSuccess(res, 200, "Tracked crops retrieved", crops);
 });
 
@@ -274,7 +278,7 @@ const getCropsList = asyncHandler(async (req, res) => {
 // @access  Public
 const getMandis = asyncHandler(async (req, res) => {
     await seedSampleDataIfEmpty();
-    const mandis = await MarketPrice.distinct("market", { isVerified: true });
+    const mandis = await MarketPrice.distinct("market", visiblePriceFilter());
     sendSuccess(res, 200, "Tracked markets/mandis retrieved", mandis);
 });
 

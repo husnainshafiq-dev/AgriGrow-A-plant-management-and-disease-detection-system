@@ -42,6 +42,18 @@ describe('Market Price API', () => {
             const res = await request(app).get('/api/market/prices/latest');
             expect(res.statusCode).toEqual(200);
             expect(res.body.success).toBeTruthy();
+            expect(res.body.data).toEqual([]);
+        });
+
+        it('does not present old demo seed records as current mandi prices', async () => {
+            await MarketPrice.create({
+                cropName: 'wheat', market: 'Demo Mandi', province: 'Punjab',
+                price: { average: 4000 }, isVerified: true, source: 'seed-data'
+            });
+
+            const res = await request(app).get('/api/market/prices/latest');
+            expect(res.statusCode).toEqual(200);
+            expect(res.body.data).toEqual([]);
         });
 
         it('should return latest verified prices', async () => {
