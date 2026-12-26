@@ -407,39 +407,27 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 )}
 
                 {/* Detector */}
-                {detectorLocked ? (
-                    <section className="detector-locked-card glass-panel" role="status" aria-label="Locked plant disease detector" aria-disabled="true">
-                        <span className="detector-lock-icon" aria-hidden="true">🔒</span>
-                        <span className="detector-lock-label">Detector locked</span>
-                        <h3>{offlineReadiness === "checking" ? "Checking saved detector…" : "Offline detector unavailable"}</h3>
-                        <p>{offlineReadiness === "checking"
-                            ? "Checking the saved model before enabling analysis."
-                            : "Turn on mobile data or Wi-Fi to use the online detector. While online, select Save for offline to download the model for use without internet."}</p>
-                    </section>
-                ) : (
-                <section className="card glass-panel detector-upload-card" style={{ maxWidth: "600px", margin: "0 auto 30px" }}>
+                <section className={`card glass-panel detector-upload-card${detectorLocked ? " is-locked" : ""}`} style={{ maxWidth: "600px", margin: "0 auto 30px" }} aria-disabled={detectorLocked}>
                     <div className="card-header text-center mb-4">
                         <h3 className="section-title">Plant Disease Detector</h3>
-                        <span className="detector-mode-label">{isOnline ? "🌐 Online detector" : "📥 Saved offline detector"}</span>
-                        <p className="text-dim">{isOnline
-                            ? "Upload a leaf image to analyse it with online detection."
-                            : "Upload a leaf image to analyse it with the saved offline model."}</p>
+                        <p className="text-dim">Drag &amp; drop a leaf image for instant AI analysis.</p>
                     </div>
                     <div
                         className={`dropzone${dragOver ? " drag-over" : ""}`}
-                        onClick={() => inputRef.current?.click()}
-                        onDragOver={onDragOver}
-                        onDragLeave={onDragLeave}
-                        onDrop={onDrop}
+                        onClick={() => { if (!detectorLocked) inputRef.current?.click(); }}
+                        onDragOver={detectorLocked ? (e) => e.preventDefault() : onDragOver}
+                        onDragLeave={detectorLocked ? undefined : onDragLeave}
+                        onDrop={detectorLocked ? (e) => e.preventDefault() : onDrop}
                         role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
+                        tabIndex={detectorLocked ? -1 : 0}
+                        aria-disabled={detectorLocked}
+                        onKeyDown={(e) => !detectorLocked && (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
                         aria-label="Upload a leaf image"
                     >
                         {preview ? (
                             <div className="preview-wrap">
                                 <img src={preview} alt="Leaf preview" className="preview-img" />
-                                <button className="remove-btn" title="Remove" onClick={(e) => { e.stopPropagation(); clearFile(); }}>×</button>
+                                <button className="remove-btn" title="Remove" disabled={detectorLocked} onClick={(e) => { e.stopPropagation(); clearFile(); }}>×</button>
                             </div>
                         ) : (
                             <div className="dropzone-inner">
@@ -457,13 +445,14 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             hidden
+                            disabled={detectorLocked}
                             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
                         />
                     </div>
 
                     <button
                         className="btn-primary analyze-btn"
-                        disabled={loading || !file}
+                        disabled={detectorLocked || loading || !file}
                         onClick={handlePredict}
                     >
                         {loading ? (
@@ -477,8 +466,18 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                             "🔬 Analyse Leaf"
                         )}
                     </button>
+                    {detectorLocked && (
+                        <div className="detector-lock-overlay" role="status" aria-label="Locked plant disease detector" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+                            <span className="detector-lock-icon" aria-hidden="true">🔒</span>
+                            <div className="detector-lock-copy">
+                                <strong>{offlineReadiness === "checking" ? "Checking saved detector…" : "Offline detector unavailable"}</strong>
+                                <span>{offlineReadiness === "checking"
+                                    ? "Checking the saved model before enabling analysis."
+                                    : "Turn on mobile data or Wi-Fi for online detection. While online, select Save for offline to download the model."}</span>
+                            </div>
+                        </div>
+                    )}
                 </section>
-                )}
 
                 {/* Result card */}
                 {result && !detectorLocked && (
