@@ -7,6 +7,7 @@ export default defineConfig({
         react(),
         VitePWA({
             registerType: "autoUpdate",
+            injectRegister: null,
             includeAssets: ["icon.svg"],
             manifest: {
                 name: "AgriGrow - AI Crop Doctor",

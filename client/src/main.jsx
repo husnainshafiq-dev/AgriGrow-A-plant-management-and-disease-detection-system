@@ -4,8 +4,25 @@ import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { BookmarkProvider } from "./context/BookmarkContext";
 import App from "./App.jsx";
+import { registerSW } from "virtual:pwa-register";
 import "./index.css";
-// Resolve backend API URL from VITE_API_URL or localStorage or live Render production backend
+
+registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+        if (!registration) return;
+        const checkForUpdate = () => {
+            if (navigator.onLine) registration.update().catch(() => {});
+        };
+        window.setInterval(checkForUpdate, 5 * 60 * 1000);
+        window.addEventListener("online", checkForUpdate);
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) checkForUpdate();
+        });
+    },
+});
+
+// Resolve backend API URL from VITE_API_URL or localStorage or live Render production backend
 export const getApiBaseUrl = () => {
     let raw = (import.meta.env.VITE_API_URL || "").trim();
     if (!raw && typeof window !== "undefined") {
