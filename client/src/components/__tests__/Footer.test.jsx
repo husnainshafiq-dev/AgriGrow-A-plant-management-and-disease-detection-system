@@ -15,7 +15,7 @@ describe("Footer Component", () => {
         );
 
         expect(screen.getByText("AgriGrow")).toBeInTheDocument();
-        expect(screen.getByText(/28-class classifier/i)).toBeInTheDocument();
+        expect(screen.getByText(/47-class classifier/i)).toBeInTheDocument();
         expect(screen.getByText("Designed for sustainable farming.")).toBeInTheDocument();
     });
 

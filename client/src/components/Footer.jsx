@@ -15,7 +15,7 @@ export default function Footer({ isOnline, isModelLoaded }) {
                     <h3 className="footer-brand">AgriGrow</h3>
                 </div>
                 <p className="footer-tech-note">
-                    Built with 🌱 using MobileNetV2 &amp; TensorFlow · 28-class classifier
+                    Built with 🌱 using MobileNetV2 &amp; TensorFlow · 47-class classifier
                 </p>
                 {isOfflineActive ? (
                     <span className="footer-offline-badge">📡 Offline Mode Active</span>
