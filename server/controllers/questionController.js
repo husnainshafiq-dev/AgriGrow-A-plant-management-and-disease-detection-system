@@ -1,8 +1,54 @@
 const Question = require("../models/Question");
-const User = require("../models/User");
-const geminiService = require("../services/geminiService");
+const { generateQuestionAnswer } = require("../services/questionAiService");
 const asyncHandler = require("express-async-handler");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
+
+const hasRealAiAnswer = (answer) => Boolean(
+    typeof answer === "string" && answer.trim() &&
+    !/^Expert AI response is currently pending\b/i.test(answer.trim())
+);
+
+const serializeQuestion = (question) => {
+    const doc = question.toObject ? question.toObject() : { ...question };
+    if (!hasRealAiAnswer(doc.aiAnswer)) {
+        doc.aiAnswer = "";
+        doc.aiStatus = doc.aiStatus === "pending" ? "pending" : "unavailable";
+    } else {
+        doc.aiStatus = "ready";
+    }
+    return doc;
+};
+
+const buildQuestionPrompt = (question) => `
+You are AgriGrow Expert AI. Help this farmer in Pakistan with the question below.
+Title: "${question.title}"
+Category: "${question.category}"
+Crop: "${question.cropName || "unspecified"}"
+Location: ${question.location?.province || "unspecified"}, ${question.location?.district || "unspecified"}
+
+Farmer's question details:
+"${question.body}"
+
+Give a clear, practical answer in the language used by the farmer when possible. Explain likely causes without pretending to have inspected the crop. List safe next steps, when to consult a local agronomist, and prevention tips. If discussing pesticides, avoid unverified dosages and advise following the local product label. Keep it under 350 words.
+`;
+
+const answerQuestionWithAi = async (question, userId) => {
+    question.aiStatus = "pending";
+    question.aiAnswer = "";
+    await question.save();
+    try {
+        const answer = await generateQuestionAnswer(buildQuestionPrompt(question), userId);
+        if (!answer?.trim()) throw new Error("AI returned an empty answer");
+        question.aiAnswer = answer.trim();
+        question.aiStatus = "ready";
+    } catch (error) {
+        console.error("AI Expert consultation generation failed:", error.response?.status || error.message);
+        question.aiAnswer = "";
+        question.aiStatus = "unavailable";
+    }
+    await question.save();
+    return question.aiStatus === "ready";
+};
 
 // @desc    Get all questions with filters, search, and pagination
 // @route   GET /api/questions
@@ -19,6 +65,8 @@ const getQuestions = asyncHandler(async (req, res) => {
     }
 
     const skip = (page - 1) * limit;
+    if (sort === "unanswered") filter.status = "open";
+
     const queryBuilder = Question.find(filter)
         .populate("user", "name avatar role")
         .select("-answers.upvotes"); // Hide voter sub-arrays to optimize payload
@@ -27,8 +75,6 @@ const getQuestions = asyncHandler(async (req, res) => {
     if (sort === "popular") {
         queryBuilder.sort({ upvotesCount: -1, createdAt: -1 });
     } else if (sort === "unanswered") {
-        // Find questions where status is open/no community answers
-        filter.status = "open";
         queryBuilder.sort({ createdAt: -1 });
     } else {
         // default: recent
@@ -40,7 +86,7 @@ const getQuestions = asyncHandler(async (req, res) => {
 
     // Map to include total upvotes / replies count
     const formatted = questions.map(q => {
-        const doc = q.toObject();
+        const doc = serializeQuestion(q);
         doc.upvotesCount = q.upvotes.length;
         doc.answersCount = q.answers.length;
         delete doc.upvotes;
@@ -73,42 +119,13 @@ const createQuestion = asyncHandler(async (req, res) => {
         tags: tags || [],
         cropName,
         location: { province, district },
-        isUrgent: isUrgent || false
+        isUrgent: isUrgent || false,
+        aiStatus: "pending"
     });
 
-    // Generate AI Expert advice in the background / immediate
-    let aiAnswerText = "";
-    try {
-        const prompt = `
-You are AgriGrow Expert AI. Solve this issue reported by a farmer:
-Title: "${title}"
-Category: "${category}"
-Crop: "${cropName || "unspecified"}"
-Location: ${province || "unspecified"}, ${district || "unspecified"}
+    await answerQuestionWithAi(question, req.user._id);
 
-Farmer's question details:
-"${body}"
-
-Provide a farmer-friendly expert advice:
-1. Explain what is likely causing the problem.
-2. Outline specific, easy-to-follow actions (both organic and chemical solutions).
-3. Suggest preventative advice to stop this from happening again.
-
-Keep it simple, clear, and action-oriented. Max 350 words.
-`;
-        const aiResult = await geminiService.getAdvisory(prompt, {}, req.user._id);
-        aiAnswerText = aiResult.text;
-        
-        question.aiAnswer = aiAnswerText;
-        question.status = "answered";
-        await question.save();
-    } catch (err) {
-        console.error("AI Expert consultation generation failed:", err);
-        question.aiAnswer = "Expert AI response is currently pending. An advisor will review your question shortly.";
-        await question.save();
-    }
-
-    sendSuccess(res, 201, "Question submitted successfully", question);
+    sendSuccess(res, 201, "Question submitted successfully", serializeQuestion(question));
 });
 
 // @desc    Get questions asked by the logged-in user
@@ -117,7 +134,7 @@ Keep it simple, clear, and action-oriented. Max 350 words.
 const getMyQuestions = asyncHandler(async (req, res) => {
     const questions = await Question.find({ user: req.user._id })
         .sort({ createdAt: -1 });
-    sendSuccess(res, 200, "My questions retrieved", questions);
+    sendSuccess(res, 200, "My questions retrieved", questions.map(serializeQuestion));
 });
 
 // @desc    Get single question detail & increment views
@@ -136,7 +153,30 @@ const getQuestion = asyncHandler(async (req, res) => {
         return sendError(res, 404, "Question not found");
     }
 
-    sendSuccess(res, 200, "Question details retrieved", question);
+    sendSuccess(res, 200, "Question details retrieved", serializeQuestion(question));
+});
+
+// @desc    Retry AI generation for a question whose answer is unavailable
+// @route   POST /api/questions/:id/ai-answer
+// @access  Author or admin
+const retryAiAnswer = asyncHandler(async (req, res) => {
+    const question = await Question.findById(req.params.id);
+    if (!question) return sendError(res, 404, "Question not found");
+
+    const isOwner = question.user.toString() === req.user._id.toString();
+    const isAdmin = ["admin", "superadmin"].includes(req.user.role);
+    if (!isOwner && !isAdmin) return sendError(res, 403, "Only the author or an admin can retry this AI answer");
+
+    if (hasRealAiAnswer(question.aiAnswer)) {
+        return sendSuccess(res, 200, "AI answer already available", serializeQuestion(question));
+    }
+    if (question.aiStatus === "pending") {
+        return sendError(res, 409, "AI answer is already being generated");
+    }
+
+    const succeeded = await answerQuestionWithAi(question, req.user._id);
+    if (!succeeded) return sendError(res, 503, "AI answer is unavailable right now. Please try again later.");
+    sendSuccess(res, 200, "AI answer generated", serializeQuestion(question));
 });
 
 // @desc    Submit an answer to a question
@@ -264,6 +304,7 @@ module.exports = {
     createQuestion,
     getMyQuestions,
     getQuestion,
+    retryAiAnswer,
     postAnswer,
     acceptAnswer,
     upvoteQuestion,

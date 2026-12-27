@@ -313,6 +313,25 @@
     white-space: pre-wrap;
 }
 
+.ai-response-unavailable {
+    background: rgba(245, 158, 11, 0.07);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.qa-retry-ai {
+    margin-top: 14px;
+    padding: 8px 14px;
+}
+
+.qa-error-banner {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
 /* Answers list */
 .answers-section h3 {
     font-size: 16px;

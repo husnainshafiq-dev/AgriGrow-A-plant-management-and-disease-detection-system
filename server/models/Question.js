@@ -94,6 +94,11 @@ const questionSchema = new mongoose.Schema(
             type: String,
             default: ""
         },
+        aiStatus: {
+            type: String,
+            enum: ["pending", "ready", "unavailable"],
+            default: "unavailable"
+        },
         answers: [answerSchema],
         upvotes: [
             {

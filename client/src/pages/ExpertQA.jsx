@@ -30,6 +30,8 @@ export default function ExpertQA() {
     const [district, setDistrict] = useState("");
     const [isUrgent, setIsUrgent] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [qaError, setQaError] = useState(null);
+    const [retryingAi, setRetryingAi] = useState(false);
 
     // Answer Input State
     const [replyBody, setReplyBody] = useState("");
@@ -78,6 +80,7 @@ export default function ExpertQA() {
         e.preventDefault();
         if (!title || !body) return;
         setSubmitting(true);
+        setQaError(null);
         try {
             const res = await fetch("/api/questions", {
                 method: "POST",
@@ -97,7 +100,9 @@ export default function ExpertQA() {
                 })
             });
 
+            const payload = await res.json().catch(() => ({}));
             if (res.ok) {
+                const questionId = payload.data?._id;
                 setTitle("");
                 setBody("");
                 setCropName("");
@@ -105,11 +110,37 @@ export default function ExpertQA() {
                 setIsUrgent(false);
                 setAskOpen(false);
                 fetchQuestions();
+                if (questionId) fetchQuestionDetail(questionId);
+            } else {
+                setQaError(payload.error || t("qaUi.submitFailed"));
             }
         } catch (err) {
             console.error("Failed to submit question:", err);
+            setQaError(t("qaUi.submitFailed"));
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleRetryAi = async () => {
+        if (!activeQuestion || retryingAi) return;
+        const questionId = activeQuestion._id;
+        setRetryingAi(true);
+        setQaError(null);
+        try {
+            const res = await fetch(`/api/questions/${questionId}/ai-answer`, {
+                method: "POST",
+                headers: authHeaders(),
+                credentials: "include"
+            });
+            if (!res.ok) setQaError(t("qaUi.retryFailed"));
+            await fetchQuestionDetail(questionId);
+            fetchQuestions();
+        } catch (err) {
+            console.error("Failed to retry AI answer:", err);
+            setQaError(t("qaUi.retryFailed"));
+        } finally {
+            setRetryingAi(false);
         }
     };
 
@@ -193,6 +224,14 @@ export default function ExpertQA() {
         }
     };
 
+    const aiAnswerText = activeQuestion?.aiAnswer?.trim() || "";
+    const aiAnswerReady = Boolean(aiAnswerText && !/^Expert AI response is currently pending\b/i.test(aiAnswerText));
+    const aiAnswerPending = !aiAnswerReady && activeQuestion?.aiStatus === "pending";
+    const canRetryAi = Boolean(activeQuestion && user && (
+        String(activeQuestion.user?._id || activeQuestion.user) === String(user._id || user.id) ||
+        ["admin", "superadmin"].includes(user.role)
+    ));
+
     if (!isAuthenticated) {
         return (
             <div className="qa-page">
@@ -232,7 +271,7 @@ export default function ExpertQA() {
                 <div className="qa-header">
                     <div>
                         <h2>{t("qa.title")}</h2>
-                        <p className="text-dim">Get immediate answers from AI or consult with community farmers</p>
+                        <p className="text-dim">{t("qaUi.subtitle")}</p>
                     </div>
                     {isAuthenticated && (
                         <button onClick={() => setAskOpen(true)} className="btn-primary ask-btn">
@@ -240,6 +279,8 @@ export default function ExpertQA() {
                         </button>
                     )}
                 </div>
+
+                {qaError && <div className="qa-error-banner" role="alert">{qaError}</div>}
 
                 {/* Ask Question Overlay Modal */}
                 {askOpen && (
@@ -442,7 +483,7 @@ export default function ExpertQA() {
                                 </div>
 
                                 {/* AI Expert Response section */}
-                                {activeQuestion.aiAnswer && (
+                                {aiAnswerReady ? (
                                     <div className="ai-response-box">
                                         <div className="ai-response-header">
                                             <span className="ai-bot-icon">🤖</span>
@@ -450,8 +491,21 @@ export default function ExpertQA() {
                                             <span className="ai-expert-badge">AgriGrow Expert AI</span>
                                         </div>
                                         <div className="ai-response-text">
-                                            {activeQuestion.aiAnswer}
+                                            {aiAnswerText}
                                         </div>
+                                    </div>
+                                ) : (
+                                    <div className="ai-response-box ai-response-unavailable" role="status">
+                                        <div className="ai-response-header">
+                                            <span className="ai-bot-icon" aria-hidden="true">{aiAnswerPending ? "⏳" : "⚠️"}</span>
+                                            <h3>{t(aiAnswerPending ? "qaUi.pending" : "qaUi.unavailable")}</h3>
+                                        </div>
+                                        <p className="ai-response-text">{t(aiAnswerPending ? "qaUi.pendingHint" : "qaUi.unavailableHint")}</p>
+                                        {!aiAnswerPending && canRetryAi && (
+                                            <button type="button" className="btn-secondary qa-retry-ai" onClick={handleRetryAi} disabled={retryingAi}>
+                                                {retryingAi ? t("qaUi.retrying") : t("qaUi.retry")}
+                                            </button>
+                                        )}
                                     </div>
                                 )}
 

@@ -10,6 +10,9 @@ jest.mock("../../services/geminiService", () => {
     const offline = () => Promise.reject(new Error("AI offline (mocked in QA suite)"));
     return { ...actual, callGemini: jest.fn(offline), getAdvisory: jest.fn(offline) };
 });
+jest.mock("../../services/questionAiService", () => ({
+    generateQuestionAnswer: jest.fn(() => Promise.reject(new Error("AI offline (mocked in QA suite)")))
+}));
 jest.mock("../../services/dashboardService", () => {
     const actual = jest.requireActual("../../services/dashboardService");
     return { ...actual, fetchWeather: jest.fn(() => Promise.reject(new Error("weather offline (mocked)"))) };
@@ -27,6 +30,7 @@ const User = require("../../models/User");
 const GeoField = require("../../models/GeoField");
 const CropCalendar = require("../../models/CropCalendar");
 const Question = require("../../models/Question");
+const questionAiService = require("../../services/questionAiService");
 const { buildApp, connectMemoryDB, disconnectMemoryDB, tokenFor, bearer, SQUARE } = require("./testApp");
 
 jest.setTimeout(120000);
@@ -359,11 +363,13 @@ describe("Expert Q&A", () => {
         expect(res.status).toBe(400);
     });
 
-    test("TC-047 creating a question works with a fallback AI answer when AI is down", async () => {
+    test("TC-047 a failed AI request does not become a fake expert answer", async () => {
         const res = await request(app).post("/api/questions").set(bearer(farmerA))
             .send({ title: "Yellow leaves on wheat", body: "Leaves are turning yellow from the tip.", category: "disease" });
         expect(res.status).toBe(201);
-        expect(res.body.data.aiAnswer).toMatch(/pending/i);
+        expect(res.body.data.aiAnswer).toBe("");
+        expect(res.body.data.aiStatus).toBe("unavailable");
+        expect(res.body.data.status).toBe("open");
         qId = res.body.data._id;
     });
 
@@ -377,6 +383,25 @@ describe("Expert Q&A", () => {
         const a = await request(app).get(`/api/questions/${qId}`);
         const b = await request(app).get(`/api/questions/${qId}`);
         expect(b.body.data.viewCount).toBe(a.body.data.viewCount + 1);
+    });
+
+    test("legacy placeholder text is hidden and the author can retry for a real AI answer", async () => {
+        await Question.findByIdAndUpdate(qId, {
+            aiAnswer: "Expert AI response is currently pending. An advisor will review your question shortly."
+        });
+        const before = await request(app).get(`/api/questions/${qId}`);
+        expect(before.body.data.aiAnswer).toBe("");
+        expect(before.body.data.aiStatus).toBe("unavailable");
+
+        const forbidden = await request(app).post(`/api/questions/${qId}/ai-answer`).set(bearer(farmerB));
+        expect(forbidden.status).toBe(403);
+
+        questionAiService.generateQuestionAnswer.mockResolvedValueOnce("Check irrigation and soil nitrogen before treating the wheat.");
+        const retried = await request(app).post(`/api/questions/${qId}/ai-answer`).set(bearer(farmerA));
+        expect(retried.status).toBe(200);
+        expect(retried.body.data.aiStatus).toBe("ready");
+        expect(retried.body.data.aiAnswer).toMatch(/soil nitrogen/);
+        expect((await Question.findById(qId)).aiAnswer).toMatch(/soil nitrogen/);
     });
 
     test("TC-050 posting an answer returns 201 and marks the question answered", async () => {
