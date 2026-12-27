@@ -66,7 +66,7 @@ module.exports = {
   // API keys come ONLY from the environment (server/.env locally, dashboard env vars in production).
   // Never hardcode fallbacks here — anything in this file is public in Git history.
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
-  OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash",
+  OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || "google/gemini-3.5-flash-lite",
   OPENWEATHER_API_KEY: process.env.OPENWEATHER_API_KEY, // optional: falls back to Open-Meteo when unset
 };
 
