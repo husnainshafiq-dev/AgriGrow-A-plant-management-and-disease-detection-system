@@ -36,6 +36,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useAuth } from "./context/AuthContext";
+import { useLanguage } from "./context/LanguageContext";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./Dashboard.css";
@@ -307,6 +308,7 @@ const getClientFallbackTips = (weather, seasonInfo, area) => ({
    MAIN DASHBOARD COMPONENT
    ================================================================ */
 export default function Dashboard({ onBack }) {
+    const { t } = useLanguage();
     const { authHeaders } = useAuth();
     /* ── Map State ──────────────────────────────────────────── */
     const [mapReady, setMapReady] = useState(false);
@@ -1709,13 +1711,17 @@ export default function Dashboard({ onBack }) {
 
     const currentArea = activeField?.area?.value ?? (drawingPoints.length >= 3 ? calculatedArea : null);
     const currentAreaUnit = activeField?.area?.unit || areaUnit || "acres";
-    const currentSeason = activeField?.season || seasonInfo?.name || selectedLand.season || "Rabi Season (Wheat, Mustard)";
+    const currentSeason = activeField?.season || seasonInfo?.name || selectedLand.season;
+    const displaySeason = currentSeason === "Rabi Season (Wheat, Mustard)" ? t("dashboardUi.rabi") : currentSeason;
+    const displaySoil = ["Alluvial Loam / Silt Clay", "Alluvial Loam / Clay Loam", "Alluvial Loam / Clay", "Fertile Alluvial Loam"].includes(selectedLand.soilType) ? t("dashboardUi.alluvial") : selectedLand.soilType;
+    const displayIrrigation = selectedLand.irrigation === "Canal & Ground Water" ? t("dashboardUi.canal") : selectedLand.irrigation;
+    const displayElevation = selectedLand.elevation === "215m ASL" ? t("dashboardUi.elevation") : selectedLand.elevation;
     const currentLandName = drawingMode
         ? (drawingPoints.length > 0 ? `Drawing Boundary (${drawingPoints.length} points placed)` : "New Field Boundary")
-        : (activeField?.name || (drawingPoints.length >= 3 ? (fieldName || "Drawn Land Boundary") : (selectedLand?.locationName ? selectedLand.locationName.split(",")[0] : "Selected Farmland")));
+        : (activeField?.name || (drawingPoints.length >= 3 ? (fieldName || t("dashboardUi.defined")) : (selectedLand?.locationName === "Punjab Agricultural Basin, Pakistan" ? t("dashboardUi.punjabBelt") : selectedLand?.locationName ? selectedLand.locationName.split(",")[0] : t("dashboardUi.selectedFarmland"))));
     const currentLocationSub = drawingMode
         ? (drawingPoints.length > 0 ? "Click map to add boundary points • Connect at least 3 points" : "Old coordinates cleared • Click anywhere on map to begin drawing boundary")
-        : (activeField?.locationName || selectedLand?.locationName || "Punjab Agricultural Belt, Pakistan");
+        : (activeField?.locationName || (selectedLand?.locationName === "Punjab Agricultural Basin, Pakistan" ? t("dashboardUi.punjabBelt") : selectedLand?.locationName) || t("dashboardUi.punjabBelt"));
 
     /* ─────────────────── RENDER ──────────────────────────── */
     return (
@@ -1730,9 +1736,9 @@ export default function Dashboard({ onBack }) {
                     <div className="dash-controls-row">
                         {/* Back button */}
                         {onBack && (
-                            <button className="dash-ctrl-btn dash-back-btn" onClick={onBack} title="Back to Detector">
+                            <button className="dash-ctrl-btn dash-back-btn" onClick={onBack} title={t("dashboardUi.back")}>
                                 <span className="dash-back-arrow">←</span>
-                                <span>Back</span>
+                                <span>{t("dashboardUi.back")}</span>
                             </button>
                         )}
 
@@ -1743,7 +1749,7 @@ export default function Dashboard({ onBack }) {
                                 <input
                                     type="text"
                                     className="dash-search-input"
-                                    placeholder="Search city, village, or place..."
+                                    placeholder={t("dashboardUi.search")}
                                     value={searchQuery}
                                     onChange={(e) => onSearchInput(e.target.value)}
                                     onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
@@ -1800,10 +1806,10 @@ export default function Dashboard({ onBack }) {
                                     key={key}
                                     className={`dash-tile-btn ${tileLayer === key ? "active" : ""}`}
                                     onClick={() => setTileLayer(key)}
-                                    title={`${key.charAt(0).toUpperCase() + key.slice(1)} view`}
+                                    title={t(`dashboardUi.${key}`)}
                                 >
                                     <span className="dash-tile-icon">{key === "satellite" ? "🛰️" : key === "street" ? "🗺️" : "🏔️"}</span>
-                                    <span className="dash-tile-label">{key.charAt(0).toUpperCase() + key.slice(1)}</span>
+                                    <span className="dash-tile-label">{t(`dashboardUi.${key}`)}</span>
                                 </button>
                             ))}
                         </div>
@@ -1813,40 +1819,40 @@ export default function Dashboard({ onBack }) {
                     {!drawingMode ? (
                         <button className="dash-ctrl-btn dash-draw-btn" onClick={startDrawing}>
                             <span className="dash-draw-icon">✏️</span>
-                            <span>Draw Field Boundary</span>
+                            <span>{t("dashboardUi.draw")}</span>
                         </button>
                     ) : (
                         <div className="dash-draw-controls">
                             <div className="dash-draw-status">
                                 <span className="dash-draw-dot" />
-                                <span>Click map to place field boundary points</span>
+                                <span>{t("dashboardUi.placePoints")}</span>
                             </div>
                             <div className="dash-draw-stats">
-                                <span className="dash-stat-badge">Points: <strong>{drawingPoints.length}</strong></span>
+                                <span className="dash-stat-badge">{t("dashboardUi.points")}: <strong>{drawingPoints.length}</strong></span>
                                 {calculatedArea !== null && (
                                     <span className="dash-draw-area dash-stat-badge">
-                                        Area: <strong>{calculatedArea.toFixed(2)}</strong>
+                                        {t("dashboardUi.area")}: <strong>{calculatedArea.toFixed(2)}</strong>
                                         <select
                                             value={areaUnit}
                                             onChange={(e) => setAreaUnit(e.target.value)}
                                             className="dash-unit-select"
                                         >
-                                            <option value="acres">acres</option>
-                                            <option value="hectares">ha</option>
-                                            <option value="sqft">sq ft</option>
+                                            <option value="acres">{t("dashboardUi.acres")}</option>
+                                            <option value="hectares">{t("dashboardUi.hectares")}</option>
+                                            <option value="sqft">{t("dashboardUi.sqft")}</option>
                                         </select>
                                     </span>
                                 )}
                             </div>
                             <div className="dash-draw-actions">
                                 <button className="dash-ctrl-btn dash-undo-btn" onClick={undoLastPoint} disabled={drawingPoints.length === 0} title="Undo last point">
-                                    ↩ Undo
+                                    ↩ {t("dashboardUi.undo")}
                                 </button>
                                 <button className="dash-ctrl-btn dash-finish-btn" onClick={finishDrawing} disabled={drawingPoints.length < 3} title="Finish polygon (minimum 3 points)">
-                                    ✓ Finish
+                                    ✓ {t("dashboardUi.finish")}
                                 </button>
                                 <button className="dash-ctrl-btn dash-cancel-btn" onClick={cancelDrawing} title="Cancel drawing">
-                                    ✕ Cancel
+                                    ✕ {t("dashboardUi.cancel")}
                                 </button>
                             </div>
                         </div>
@@ -1857,7 +1863,7 @@ export default function Dashboard({ onBack }) {
                 {!mapReady && (
                     <div className="dash-map-loading">
                         <div className="dash-loader" />
-                        <p>Loading satellite imagery...</p>
+                        <p>{t("dashboardUi.loadingMap")}</p>
                     </div>
                 )}
             </div>
@@ -1882,7 +1888,7 @@ export default function Dashboard({ onBack }) {
                 >
                     <div className="dash-drag-handle" />
                     <div className="dash-toggle-inner">
-                        <span className="dash-toggle-title">🌾 Precision Agriculture</span>
+                        <span className="dash-toggle-title">🌾 {t("dashboardUi.title")}</span>
                         <button
                             type="button"
                             className="dash-toggle-badge"
@@ -1908,18 +1914,18 @@ export default function Dashboard({ onBack }) {
 
                 {/* Panel header */}
                 <div className="dash-panel-header">
-                    <h2>🌾 Precision Agriculture</h2>
-                    <p className="dash-panel-sub">AI-Powered Field Analysis</p>
+                    <h2>🌾 {t("dashboardUi.title")}</h2>
+                    <p className="dash-panel-sub">{t("dashboardUi.subtitle")}</p>
                 </div>
 
                 {/* Tab navigation */}
                 <div className="dash-tabs">
                     {[
-                        { key: "field", icon: "📐", label: "Field" },
-                        { key: "weather", icon: "🌤️", label: "Weather" },
-                        { key: "ai", icon: "🤖", label: "AI Crops" },
-                        { key: "scan", icon: "🔬", label: "Scan" },
-                        { key: "saved", icon: "💾", label: "Saved" },
+                        { key: "field", icon: "📐", label: t("dashboardUi.field") },
+                        { key: "weather", icon: "🌤️", label: t("dashboardUi.weather") },
+                        { key: "ai", icon: "🤖", label: t("dashboardUi.crops") },
+                        { key: "scan", icon: "🔬", label: t("dashboardUi.scan") },
+                        { key: "saved", icon: "💾", label: t("dashboardUi.saved") },
                     ].map((tab) => (
                         <button
                             key={tab.key}
@@ -1942,7 +1948,7 @@ export default function Dashboard({ onBack }) {
                                 <div className="dash-saved-selector-wrap">
                                     <div className="dash-saved-selector-label">
                                         <span className="dash-saved-icon">📂</span>
-                                        <span className="dash-saved-text">Open Saved Land:</span>
+                                        <span className="dash-saved-text">{t("dashboardUi.openSaved")}</span>
                                     </div>
                                     <div className="dash-saved-selector-row">
                                         <select
@@ -1958,7 +1964,7 @@ export default function Dashboard({ onBack }) {
                                                 }
                                             }}
                                         >
-                                            <option value="">-- Choose a Saved Land ({savedFields.length}) --</option>
+                                            <option value="">{t("dashboardUi.chooseSaved")} ({savedFields.length})</option>
                                             {savedFields.map((f) => {
                                                 const fId = f._id || f.id;
                                                 return (
@@ -1979,7 +1985,7 @@ export default function Dashboard({ onBack }) {
                                                     }}
                                                     title="Deselect active land"
                                                 >
-                                                    ✕ Deselect
+                                                    ✕ {t("dashboardUi.deselect")}
                                                 </button>
                                                 <button
                                                     type="button"
@@ -1989,11 +1995,11 @@ export default function Dashboard({ onBack }) {
                                                     }}
                                                     title="Delete this saved land"
                                                 >
-                                                    🗑️ Delete
+                                                    🗑️ {t("dashboardUi.delete")}
                                                 </button>
                                             </div>
                                         ) : (
-                                            <span className="dash-saved-count-pill">{savedFields.length} saved</span>
+                                            <span className="dash-saved-count-pill">{savedFields.length} {t("dashboardUi.savedCount")}</span>
                                         )}
                                     </div>
                                 </div>
@@ -2010,17 +2016,17 @@ export default function Dashboard({ onBack }) {
                                     </div>
                                     <span className="dash-land-badge">
                                         {activeField 
-                                            ? "💾 Saved Field" 
+                                            ? `💾 ${t("dashboardUi.savedField")}`
                                             : (drawingMode 
-                                                ? "✏️ Drawing Boundary" 
-                                                : (drawingPoints.length >= 3 ? "📐 Boundary Defined" : "🛰️ Selected Land"))}
+                                                ? `✏️ ${t("dashboardUi.drawing")}`
+                                                : (drawingPoints.length >= 3 ? `📐 ${t("dashboardUi.defined")}` : `🛰️ ${t("dashboardUi.selected")}`))}
                                     </span>
                                 </div>
 
                                 {/* Primary Land Metrics */}
                                 <div className="dash-land-grid">
                                     <div className="dash-land-stat">
-                                        <span className="land-stat-label">Coordinates</span>
+                                        <span className="land-stat-label">{t("dashboardUi.coordinates")}</span>
                                         <span className={`land-stat-val land-stat-mono ${currentLat === null ? "dimmed" : ""}`}>
                                             {currentLat !== null && currentLng !== null
                                                 ? `${currentLat.toFixed(4)}°, ${currentLng.toFixed(4)}°`
@@ -2028,23 +2034,23 @@ export default function Dashboard({ onBack }) {
                                         </span>
                                     </div>
                                     <div className="dash-land-stat">
-                                        <span className="land-stat-label">Land Area</span>
+                                        <span className="land-stat-label">{t("dashboardUi.landArea")}</span>
                                         <span className={`land-stat-val ${currentArea !== null ? "highlight" : ""}`}>
                                             {currentArea !== null 
                                                 ? `${currentArea.toFixed(2)} ${currentAreaUnit}` 
-                                                : (drawingPoints.length > 0 ? `${drawingPoints.length} points placed` : "Unmeasured")}
+                                                : (drawingPoints.length > 0 ? `${drawingPoints.length} ${t("dashboardUi.points")}` : t("dashboardUi.unmeasured"))}
                                         </span>
                                     </div>
                                     <div className="dash-land-stat">
-                                        <span className="land-stat-label">Crop Season</span>
+                                        <span className="land-stat-label">{t("dashboardUi.season")}</span>
                                         <span className="land-stat-val">
-                                            {currentSeason}
+                                            {displaySeason}
                                         </span>
                                     </div>
                                     <div className="dash-land-stat">
-                                        <span className="land-stat-label">Soil Classification</span>
+                                        <span className="land-stat-label">{t("dashboardUi.soil")}</span>
                                         <span className="land-stat-val">
-                                            {selectedLand.soilType || "Alluvial Loam / Clay"}
+                                            {displaySoil || t("dashboardUi.alluvial")}
                                         </span>
                                     </div>
                                 </div>
@@ -2052,15 +2058,15 @@ export default function Dashboard({ onBack }) {
                                 {/* Environmental & Agronomic Specifications */}
                                 <div className="dash-land-specs">
                                     <div className="dash-spec-row">
-                                        <span className="spec-label">🌾 Irrigation Source:</span>
-                                        <span className="spec-val">{selectedLand.irrigation || "Canal System & Ground Tubewell"}</span>
+                                        <span className="spec-label">🌾 {t("dashboardUi.irrigation")}</span>
+                                        <span className="spec-val">{displayIrrigation || t("dashboardUi.canal")}</span>
                                     </div>
                                     <div className="dash-spec-row">
-                                        <span className="spec-label">🗺️ Land Topography:</span>
-                                        <span className="spec-val">{selectedLand.elevation || "Level Alluvial Basin (~215m ASL)"}</span>
+                                        <span className="spec-label">🗺️ {t("dashboardUi.topography")}</span>
+                                        <span className="spec-val">{displayElevation || t("dashboardUi.elevation")}</span>
                                     </div>
                                     <div className="dash-spec-row">
-                                        <span className="spec-label">📐 Boundary Status:</span>
+                                        <span className="spec-label">📐 {t("dashboardUi.boundary")}</span>
                                         <span className="spec-val">
                                             {drawingMode
                                                 ? (drawingPoints.length >= 3 
@@ -2070,14 +2076,14 @@ export default function Dashboard({ onBack }) {
                                                         : "Old coordinates unselected • Click map to place 1st point"))
                                                 : (drawingPoints.length >= 3 
                                                     ? `✓ Closed Polygon (${drawingPoints.length} points)` 
-                                                    : (activeField ? `Saved Boundary (${activeField.boundary?.coordinates?.[0]?.length || 0} pts)` : "Ready to Outline on Map"))}
+                                                    : (activeField ? `${t("dashboardUi.savedField")} (${activeField.boundary?.coordinates?.[0]?.length || 0} ${t("dashboardUi.points")})` : t("dashboardUi.readyOutline")))}
                                         </span>
                                     </div>
                                     {weather && (
                                         <div className="dash-spec-row">
-                                            <span className="spec-label">🌤️ Live Telemetry:</span>
+                                            <span className="spec-label">🌤️ {t("dashboardUi.telemetry")}</span>
                                             <span className="spec-val">
-                                                {weather.temperature}°C • {weather.condition} ({weather.humidity}% Humidity)
+                                                {weather.temperature}°C • {t(`dashboardWeather.${weather.condition}`, weather.condition)} ({weather.humidity}% {t("dashboardUi.humidity")})
                                             </span>
                                         </div>
                                     )}
@@ -2090,8 +2096,8 @@ export default function Dashboard({ onBack }) {
                                             <div className="dash-save-title">
                                                 <span className="dash-save-icon">💾</span>
                                                 <div>
-                                                    <h4 className="dash-save-h4">Save Drawn Land Boundary</h4>
-                                                    <p className="dash-save-sub">Save this land to your dashboard so it opens automatically next time</p>
+                                                    <h4 className="dash-save-h4">{t("dashboardUi.saveBoundary")}</h4>
+                                                    <p className="dash-save-sub">{t("dashboardUi.saveBoundaryHint")}</p>
                                                 </div>
                                             </div>
                                             <span className="dash-save-acres-pill">
@@ -2102,7 +2108,7 @@ export default function Dashboard({ onBack }) {
                                             <input
                                                 type="text"
                                                 className="dash-input dash-save-input"
-                                                placeholder="Field Name (e.g. North Wheat Parcel)"
+                                                placeholder={t("dashboardUi.fieldName")}
                                                 value={fieldName}
                                                 onChange={(e) => setFieldName(e.target.value)}
                                                 onKeyDown={(e) => {
@@ -2111,7 +2117,7 @@ export default function Dashboard({ onBack }) {
                                             />
                                             <button className="dash-btn primary dash-save-submit-btn" onClick={saveField}>
                                                 <span>💾</span>
-                                                <span>Save Farmland</span>
+                                                <span>{t("dashboardUi.saveFarmland")}</span>
                                             </button>
                                         </div>
                                     </div>
@@ -2129,7 +2135,7 @@ export default function Dashboard({ onBack }) {
                                 <div className="dash-saved-selector-wrap">
                                     <div className="dash-saved-selector-label">
                                         <span className="dash-saved-icon">🌤️</span>
-                                        <span className="dash-saved-text">Field Weather Telemetry:</span>
+                                        <span className="dash-saved-text">{t("dashboardUi.fieldWeather")}</span>
                                     </div>
                                     <div className="dash-saved-selector-row">
                                         <select
@@ -2145,7 +2151,7 @@ export default function Dashboard({ onBack }) {
                                                 }
                                             }}
                                         >
-                                            <option value="">-- Select a Field to Show Weather ({savedFields.length}) --</option>
+                                            <option value="">{t("dashboardUi.chooseWeather")} ({savedFields.length})</option>
                                             {savedFields.map((f) => {
                                                 const fId = f._id || f.id;
                                                 return (
@@ -2165,11 +2171,11 @@ export default function Dashboard({ onBack }) {
                                                     }}
                                                     title="Deselect active land"
                                                 >
-                                                    ✕ Deselect
+                                                    ✕ {t("dashboardUi.deselect")}
                                                 </button>
                                             </div>
                                         ) : (
-                                            <span className="dash-saved-count-pill">{savedFields.length} saved</span>
+                                            <span className="dash-saved-count-pill">{savedFields.length} {t("dashboardUi.savedCount")}</span>
                                         )}
                                     </div>
                                 </div>
@@ -2179,7 +2185,7 @@ export default function Dashboard({ onBack }) {
                                 <div className="dash-card glass">
                                     <div className="dash-loading-state">
                                         <div className="dash-loader" />
-                                        <p>Fetching weather data...</p>
+                                        <p>{t("dashboardUi.fetchingWeather")}</p>
                                     </div>
                                 </div>
                             )}
@@ -2194,55 +2200,55 @@ export default function Dashboard({ onBack }) {
                                             </div>
                                             <div className="weather-main">
                                                 <span className="weather-temp">{weather.temperature}°C</span>
-                                                <span className="weather-desc">{weather.conditionDetail || weather.condition}</span>
+                                                <span className="weather-desc">{t(`dashboardWeather.${weather.conditionDetail || weather.condition}`, weather.conditionDetail || weather.condition)}</span>
                                                 <span className="weather-location">
                                                     {activeField?.name 
                                                         ? `${activeField.name}${activeField.locationName ? ` • ${activeField.locationName}` : ""}`
-                                                        : (weather.locationName || "Your Field")}
+                                                        : (weather.locationName || t("dashboardUi.yourField"))}
                                                 </span>
                                             </div>
                                         </div>
                                         <div className="weather-grid">
                                             <div className="weather-item">
                                                 <span className="wi-icon">💧</span>
-                                                <span className="wi-label">Humidity</span>
+                                                <span className="wi-label">{t("dashboardUi.humidity")}</span>
                                                 <span className="wi-value">{weather.humidity}%</span>
                                             </div>
                                             <div className="weather-item">
                                                 <span className="wi-icon">💨</span>
-                                                <span className="wi-label">Wind</span>
+                                                <span className="wi-label">{t("dashboardUi.wind")}</span>
                                                 <span className="wi-value">{weather.windSpeed} m/s</span>
                                             </div>
                                             <div className="weather-item">
                                                 <span className="wi-icon">🌡️</span>
-                                                <span className="wi-label">Feels Like</span>
+                                                <span className="wi-label">{t("dashboardUi.feelsLike")}</span>
                                                 <span className="wi-value">{weather.feelsLike}°C</span>
                                             </div>
                                             <div className="weather-item">
                                                 <span className="wi-icon">☁️</span>
-                                                <span className="wi-label">Clouds</span>
+                                                <span className="wi-label">{t("dashboardUi.clouds")}</span>
                                                 <span className="wi-value">{weather.cloudCoverage}%</span>
                                             </div>
                                             <div className="weather-item">
                                                 <span className="wi-icon">🔭</span>
-                                                <span className="wi-label">Visibility</span>
+                                                <span className="wi-label">{t("dashboardUi.visibility")}</span>
                                                 <span className="wi-value">{(weather.visibility / 1000).toFixed(1)} km</span>
                                             </div>
                                             <div className="weather-item">
                                                 <span className="wi-icon">📊</span>
-                                                <span className="wi-label">Pressure</span>
+                                                <span className="wi-label">{t("dashboardUi.pressure")}</span>
                                                 <span className="wi-value">{weather.pressure} hPa</span>
                                             </div>
                                         </div>
                                         {weather.isMock && (
-                                            <div className="weather-mock-badge">📋 Sample data — add OPENWEATHER_API_KEY for live weather</div>
+                                            <div className="weather-mock-badge">📋 {t("dashboardUi.sampleData")}</div>
                                         )}
                                     </div>
 
                                     {/* Season info */}
                                     {seasonInfo && (
                                         <div className="dash-card glass">
-                                            <h3 className="dash-card-title">🌱 Current Season</h3>
+                                            <h3 className="dash-card-title">🌱 {t("dashboardUi.currentSeason")}</h3>
                                             <div className="season-info">
                                                 <span className="season-name">{seasonInfo.seasonName}</span>
                                                 <span className="season-month">{seasonInfo.monthName}</span>
@@ -2253,7 +2259,7 @@ export default function Dashboard({ onBack }) {
                                     {/* Forecast */}
                                     {forecast.length > 0 && (
                                         <div className="dash-card glass">
-                                            <h3 className="dash-card-title">📅 Forecast</h3>
+                                            <h3 className="dash-card-title">📅 {t("dashboardUi.forecast")}</h3>
                                             <div className="forecast-scroll">
                                                 {forecast.slice(0, 8).map((f, i) => (
                                                     <div key={i} className="forecast-item">
@@ -2272,9 +2278,9 @@ export default function Dashboard({ onBack }) {
                                     {/* Trigger AI analysis */}
                                     <button className="dash-btn primary full-width" onClick={runAnalysis} disabled={loadingCrops}>
                                         {loadingCrops ? (
-                                            <><span className="dash-spinner" /> Analyzing...</>
+                                            <><span className="dash-spinner" /> {t("dashboardUi.analyzing")}</>
                                         ) : (
-                                            "🤖 Get AI Crop Recommendations"
+                                            `🤖 ${t("dashboardUi.recommendations")}`
                                         )}
                                     </button>
                                 </>
@@ -2283,11 +2289,11 @@ export default function Dashboard({ onBack }) {
                             {!weather && !weatherLoading && (
                                 <div className="dash-empty-state">
                                     <span className="empty-icon">🌤️</span>
-                                    <p>{activeField ? `Fetching weather for ${activeField.name}...` : "Select a field to show the weather"}</p>
+                                    <p>{activeField ? `${t("dashboardUi.fetchingWeather")} ${activeField.name}` : t("dashboardUi.selectWeather")}</p>
                                     <p className="empty-sub">
                                         {activeField 
-                                            ? "Telemetry data is refreshing for this farmland." 
-                                            : "Choose a saved field from the dropdown above, click a field on the map, or draw a new boundary to view live weather."}
+                                            ? t("dashboardUi.weatherRefreshing")
+                                            : t("dashboardUi.weatherHint")}
                                     </p>
                                 </div>
                             )}
@@ -2298,21 +2304,21 @@ export default function Dashboard({ onBack }) {
                     {panelTab === "ai" && (
                         <div className="dash-card-stack">
                             <div className="dash-card glass">
-                                <h3 className="dash-card-title" style={{ marginBottom: "12px" }}>🤖 AI Analysis</h3>
+                                <h3 className="dash-card-title" style={{ marginBottom: "12px" }}>🤖 {t("dashboardUi.aiAnalysis")}</h3>
                                 
                                 <div className="ai-tab-content">
                                     {/* Initial State */}
                                     {!aiCrops && !loadingCrops && (
                                         <div className="dash-empty-state">
                                             <button className="dash-btn primary full-width" onClick={() => runTabAnalysis('crops')}>
-                                                Generate Crop Recommendations
+                                                {t("dashboardUi.generateCrops")}
                                             </button>
                                         </div>
                                     )}
 
                                     {/* Crops Section */}
                                     {loadingCrops && (
-                                        <div className="dash-loading-state"><div className="dash-loader" /><p>Analyzing optimal crops...</p></div>
+                                        <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.analyzingCrops")}</p></div>
                                     )}
                                     {aiCrops && (
                                         <div className="ai-text-content">
@@ -2321,7 +2327,7 @@ export default function Dashboard({ onBack }) {
                                             {/* Transition to Diseases */}
                                             {!aiDiseases && !loadingDiseases && (
                                                 <button className="dash-btn primary full-width" style={{ marginTop: '16px', marginBottom: '14px' }} onClick={() => runTabAnalysis('diseases')}>
-                                                    Next: Analyze Disease Risks 🛡️
+                                                    {t("dashboardUi.nextDiseases")} 🛡️
                                                 </button>
                                             )}
                                         </div>
@@ -2329,7 +2335,7 @@ export default function Dashboard({ onBack }) {
 
                                     {/* Diseases Section */}
                                     {loadingDiseases && (
-                                        <div className="dash-loading-state"><div className="dash-loader" /><p>Analyzing disease risks...</p></div>
+                                        <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.analyzingDiseases")}</p></div>
                                     )}
                                     {aiDiseases && (
                                         <div className="ai-text-content" style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
@@ -2338,7 +2344,7 @@ export default function Dashboard({ onBack }) {
                                             {/* Transition to Tips */}
                                             {!aiTips && !loadingTips && (
                                                 <button className="dash-btn primary full-width" style={{ marginTop: '16px', marginBottom: '14px' }} onClick={() => runTabAnalysis('tips')}>
-                                                    Next: View Weather Tips & Season Planning 🌤️
+                                                    {t("dashboardUi.nextTips")} 🌤️
                                                 </button>
                                             )}
                                         </div>
@@ -2346,7 +2352,7 @@ export default function Dashboard({ onBack }) {
 
                                     {/* Tips Section */}
                                     {loadingTips && (
-                                        <div className="dash-loading-state"><div className="dash-loader" /><p>Generating tips & financials...</p></div>
+                                        <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.generatingTips")}</p></div>
                                     )}
                                     {aiTips && (
                                         <div className="ai-text-content" style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
@@ -2362,9 +2368,9 @@ export default function Dashboard({ onBack }) {
                     {panelTab === "scan" && (
                         <div className="dash-card-stack">
                             <div className="dash-card glass">
-                                <h3 className="dash-card-title">🔬 Disease Scanner</h3>
+                                <h3 className="dash-card-title">🔬 {t("dashboardUi.scanner")}</h3>
                                 <p className="dash-card-desc">
-                                    Upload a crop/leaf image for AI-powered disease detection.
+                                    {t("dashboardUi.scannerHint")}
                                 </p>
 
                                 {/* Upload area */}
@@ -2396,8 +2402,8 @@ export default function Dashboard({ onBack }) {
                                     ) : (
                                         <div className="scan-placeholder">
                                             <span className="scan-upload-icon">📷</span>
-                                            <p>Drag & drop or click to upload</p>
-                                            <p className="scan-upload-sub">JPG, PNG, WebP · Max 10 MB</p>
+                                            <p>{t("dashboardUi.dropScan")}</p>
+                                            <p className="scan-upload-sub">{t("dashboardUi.scanFormat")}</p>
                                         </div>
                                     )}
                                     <input
@@ -2415,9 +2421,9 @@ export default function Dashboard({ onBack }) {
                                     onClick={submitScan}
                                 >
                                     {scanLoading ? (
-                                        <><span className="dash-spinner" /> Scanning...</>
+                                        <><span className="dash-spinner" /> {t("dashboardUi.scanning")}</>
                                     ) : (
-                                        "🔬 Analyze Image"
+                                        `🔬 ${t("dashboardUi.analyzeImage")}`
                                     )}
                                 </button>
                             </div>
@@ -2456,11 +2462,11 @@ export default function Dashboard({ onBack }) {
                                     <div className="dash-card glass">
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                                             <h3 className="dash-card-title" style={{ margin: 0 }}>
-                                                {isHealthy ? "✅ Healthy Plant" : "⚠️ Disease Detected"}
+                                                {isHealthy ? `✅ ${t("dashboardUi.healthyPlant")}` : `⚠️ ${t("dashboardUi.diseaseDetected")}`}
                                             </h3>
                                             {scanResult.offline && (
                                                 <span style={{ fontSize: "11px", padding: "2px 8px", borderRadius: "12px", background: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontWeight: 600 }}>
-                                                    Browser AI Engine
+                                                    {t("dashboardUi.browserEngine")}
                                                 </span>
                                             )}
                                         </div>
@@ -2468,7 +2474,7 @@ export default function Dashboard({ onBack }) {
                                             <div className="scan-disease-name">{diseaseName}</div>
                                             <div className="scan-confidence">
                                                 <div className="scan-conf-label">
-                                                    Confidence: <strong>{confVal.toFixed(1)}%</strong>
+                                                    {t("dashboardUi.confidence")}: <strong>{confVal.toFixed(1)}%</strong>
                                                 </div>
                                                 <div className="scan-conf-bar">
                                                     <div
@@ -2488,7 +2494,7 @@ export default function Dashboard({ onBack }) {
                                             {topPreds.length > 0 && (
                                                 <div className="top-preds" style={{ marginTop: "12px", borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "10px" }}>
                                                     <h4 style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--dash-text-muted)", marginBottom: "8px" }}>
-                                                        Top Predictions
+                                                        {t("dashboardUi.topPredictions")}
                                                     </h4>
                                                     <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
                                                         {topPreds.slice(0, 3).map((p, i) => (
@@ -2513,7 +2519,7 @@ export default function Dashboard({ onBack }) {
                                                     if (scanInputRef.current) scanInputRef.current.value = "";
                                                 }}
                                             >
-                                                🔄 Scan Another Image
+                                                🔄 {t("dashboardUi.scanAnother")}
                                             </button>
                                         </div>
                                     </div>
@@ -2526,15 +2532,15 @@ export default function Dashboard({ onBack }) {
                     {panelTab === "saved" && (
                         <div className="dash-card-stack">
                             <div className="dash-card glass">
-                                <h3 className="dash-card-title">💾 Saved Fields ({savedFields.length})</h3>
+                                <h3 className="dash-card-title">💾 {t("dashboardUi.savedFields")} ({savedFields.length})</h3>
                             </div>
 
                             {savedFields.length === 0 && (
                                 <div className="dash-empty-state">
                                     <span className="empty-icon">📍</span>
-                                    <p>No saved fields yet</p>
+                                    <p>{t("dashboardUi.noSavedFields")}</p>
                                     <p className="empty-sub">
-                                        Draw a boundary, name it, and save to build your farm profile.
+                                        {t("dashboardUi.noSavedFieldsHint")}
                                     </p>
                                 </div>
                             )}
@@ -2566,9 +2572,9 @@ export default function Dashboard({ onBack }) {
                                             type="button"
                                             className="dash-open-land-btn"
                                             onClick={(e) => { e.stopPropagation(); flyToField(field); }}
-                                            title="Open land on dashboard"
+                                            title={t("dashboardUi.openLand")}
                                         >
-                                            Open Land
+                                            {t("dashboardUi.openLand")}
                                         </button>
                                         <button
                                             type="button"
@@ -2577,8 +2583,8 @@ export default function Dashboard({ onBack }) {
                                                 e.stopPropagation();
                                                 deleteField(field._id || field.id, field.name);
                                             }}
-                                            title="Delete field"
-                                            aria-label={`Delete field ${field.name}`}
+                                            title={t("dashboardUi.deleteField")}
+                                            aria-label={`${t("dashboardUi.deleteField")} ${field.name}`}
                                         >
                                             🗑️
                                         </button>

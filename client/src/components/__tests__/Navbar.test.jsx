@@ -39,7 +39,7 @@ describe("Navbar Component", () => {
                 </LanguageProvider>
             </MemoryRouter>
         );
-        expect(screen.getByText("nav.offline")).toBeInTheDocument();
+        expect(screen.getByText("Offline")).toBeInTheDocument();
         expect(document.querySelector(".connection-status.offline")).toBeInTheDocument();
     });
 

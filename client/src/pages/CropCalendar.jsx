@@ -87,7 +87,7 @@ export default function CropCalendar() {
     };
 
     const handleDeleteEvent = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this event?")) return;
+        if (!window.confirm(t("calendarUi.deleteConfirm"))) return;
         try {
             const res = await fetch(`/api/calendar/${id}`, {
                 method: "DELETE",
@@ -147,13 +147,13 @@ export default function CropCalendar() {
             const data = await res.json();
             if (res.ok) {
                 setAiSuggestions(data.data || []);
-                setAiMessage(`AI successfully designed a schedule for ${aiCropName}! Review and add them to your calendar.`);
+                setAiMessage({ type: "generated", crop: aiCropName });
             } else {
-                setAiMessage(data.error || "AI scheduling failed.");
+                setAiMessage(data.error || { type: "generateFailed" });
             }
         } catch (err) {
             console.error("Failed to generate AI schedule:", err);
-            setAiMessage("Network error during AI execution.");
+            setAiMessage({ type: "networkError" });
         } finally {
             setGeneratingAI(false);
         }
@@ -204,7 +204,7 @@ export default function CropCalendar() {
         }
 
         setAiSuggestions(null);
-        setAiMessage(`Successfully saved ${successCount} of ${total} events to your crop calendar.`);
+        setAiMessage({ type: "savedCount", saved: successCount, total });
         fetchEvents();
         setTimeout(() => setAiMessage(""), 5000);
     };
@@ -239,7 +239,7 @@ export default function CropCalendar() {
                 <div className="calendar-header">
                     <div>
                         <h2>{t("calendar.title")}</h2>
-                        <p className="text-dim">Watering, fertilizers, spraying, and harvest scheduling</p>
+                        <p className="text-dim">{t("calendarUi.subtitle")}</p>
                     </div>
                     <button
                         onClick={() => {
@@ -248,7 +248,7 @@ export default function CropCalendar() {
                         }}
                         className="btn-primary add-event-btn"
                     >
-                        ➕ Add Manual Task
+                        ➕ {t("calendarUi.addTask")}
                     </button>
                 </div>
 
@@ -257,14 +257,14 @@ export default function CropCalendar() {
                     <div className="calendar-left-panel">
                         {/* Filters */}
                         <div className="filters-card glass-panel">
-                            <h4>Filter Tasks</h4>
+                            <h4>{t("calendarUi.filter")}</h4>
                             <div className="filter-buttons">
-                                <button onClick={() => setFilterType("all")} className={filterType === "all" ? "active" : ""}>All</button>
-                                <button onClick={() => setFilterType("watering")} className={filterType === "watering" ? "active" : ""}>💧 Watering</button>
-                                <button onClick={() => setFilterType("fertilizer")} className={filterType === "fertilizer" ? "active" : ""}>🧪 Fertilizer</button>
-                                <button onClick={() => setFilterType("pesticide")} className={filterType === "pesticide" ? "active" : ""}>🐛 Pesticide</button>
-                                <button onClick={() => setFilterType("harvest")} className={filterType === "harvest" ? "active" : ""}>🌾 Harvest</button>
-                                <button onClick={() => setFilterType("sowing")} className={filterType === "sowing" ? "active" : ""}>🌱 Sowing</button>
+                                <button onClick={() => setFilterType("all")} className={filterType === "all" ? "active" : ""}>{t("calendarUi.all")}</button>
+                                <button onClick={() => setFilterType("watering")} className={filterType === "watering" ? "active" : ""}>💧 {t("calendar.watering")}</button>
+                                <button onClick={() => setFilterType("fertilizer")} className={filterType === "fertilizer" ? "active" : ""}>🧪 {t("calendar.fertilizer")}</button>
+                                <button onClick={() => setFilterType("pesticide")} className={filterType === "pesticide" ? "active" : ""}>🐛 {t("calendar.pesticide")}</button>
+                                <button onClick={() => setFilterType("harvest")} className={filterType === "harvest" ? "active" : ""}>🌾 {t("calendar.harvest")}</button>
+                                <button onClick={() => setFilterType("sowing")} className={filterType === "sowing" ? "active" : ""}>🌱 {t("calendar.sowing")}</button>
                             </div>
                         </div>
 
@@ -272,13 +272,13 @@ export default function CropCalendar() {
                         {loading ? (
                             <div className="loading-state">
                                 <div className="spinner" />
-                                <p>Loading calendar tasks...</p>
+                                <p>{t("calendarUi.loading")}</p>
                             </div>
                         ) : filteredEvents.length === 0 ? (
                             <div className="empty-state glass-panel">
                                 <div className="empty-icon">📅</div>
-                                <h3>No tasks scheduled</h3>
-                                <p>Click "Add Manual Task" or use the AI Generator on the right to populate your calendar.</p>
+                                <h3>{t("calendarUi.empty")}</h3>
+                                <p>{t("calendarUi.emptyHint")}</p>
                             </div>
                         ) : (
                             <div className="events-list">
@@ -295,7 +295,7 @@ export default function CropCalendar() {
                                         <div className="event-info">
                                             <div className="event-meta">
                                                 <span className="event-type-badge">
-                                                    {getEventBadgeEmoji(evt.eventType)} {evt.eventType}
+                                                    {getEventBadgeEmoji(evt.eventType)} {t(`calendar.${evt.eventType}`, t(`calendarUi.${evt.eventType === "soil-prep" ? "soilPrep" : evt.eventType}`, evt.eventType))}
                                                 </span>
                                                 <span className="event-date">
                                                     📅 {new Date(evt.startDate).toLocaleDateString(undefined, {
@@ -304,7 +304,7 @@ export default function CropCalendar() {
                                                 </span>
                                             </div>
                                             <h4 className="event-title">{evt.title}</h4>
-                                            {evt.cropName && <p className="event-crop">🌾 Crop: <strong>{evt.cropName}</strong></p>}
+                                            {evt.cropName && <p className="event-crop">🌾 {t("calendarUi.crop")}: <strong>{evt.cropName}</strong></p>}
                                             {evt.description && <p className="event-desc">{evt.description}</p>}
                                             {evt.field && <span className="event-field-badge">📍 {evt.field.name}</span>}
                                         </div>
@@ -331,53 +331,53 @@ export default function CropCalendar() {
                     {/* Right: AI Crop Care Schedule Generator */}
                     <div className="calendar-right-panel">
                         <div className="ai-generator-card glass-panel">
-                            <h3 className="ai-card-title">🤖 AI Smart Schedule Generator</h3>
-                            <p className="ai-card-subtitle">Provide your planting details, and our agricultural model will design a complete care routine for fertilizer, irrigation, and harvest.</p>
+                            <h3 className="ai-card-title">🤖 {t("calendarUi.generator")}</h3>
+                            <p className="ai-card-subtitle">{t("calendarUi.generatorHint")}</p>
 
                             <form onSubmit={handleGenerateAISchedule} className="ai-form">
                                 <div className="form-group">
-                                    <label>Crop Name</label>
+                                    <label>{t("calendarUi.cropName")}</label>
                                     <input
-                                        type="text" required placeholder="e.g. Wheat, Cotton, Basmati Rice"
+                                        type="text" required placeholder={t("calendarUi.cropExample")}
                                         value={aiCropName} onChange={(e) => setAiCropName(e.target.value)}
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label>Planting / Sowing Date</label>
+                                    <label>{t("calendarUi.plantingDate")}</label>
                                     <input
                                         type="date" required value={aiPlantingDate}
                                         onChange={(e) => setAiPlantingDate(e.target.value)}
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label>Associate Field (Optional)</label>
+                                    <label>{t("calendarUi.fieldOptional")}</label>
                                     <select value={aiFieldId} onChange={(e) => setAiFieldId(e.target.value)}>
-                                        <option value="">-- No Field --</option>
+                                        <option value="">{t("calendarUi.noField")}</option>
                                         {fields.map(f => (
                                             <option key={f._id} value={f._id}>{f.name}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <button type="submit" disabled={generatingAI} className="btn-primary ai-submit-btn">
-                                    {generatingAI ? "Calculating Routine..." : "Generate AI Routine"}
+                                    {generatingAI ? t("calendarUi.calculating") : t("calendarUi.generate")}
                                 </button>
                             </form>
 
-                            {aiMessage && <p className="ai-status-msg">{aiMessage}</p>}
+                            {aiMessage && <p className="ai-status-msg">{typeof aiMessage === "string" ? aiMessage : t(`calendarUi.${aiMessage.type}`).replace("{crop}", aiMessage.crop ?? "").replace("{saved}", aiMessage.saved ?? "").replace("{total}", aiMessage.total ?? "")}</p>}
 
                             {aiSuggestions && aiSuggestions.length > 0 && (
                                 <div className="ai-suggestions-list">
                                     <div className="ai-suggestions-header">
-                                        <h4>AI Proposed Events ({aiSuggestions.length})</h4>
+                                        <h4>{t("calendarUi.proposed")} ({aiSuggestions.length})</h4>
                                         <button onClick={handleAddAllAISuggestions} className="add-all-btn">
-                                            Save All
+                                            {t("calendarUi.saveAll")}
                                         </button>
                                     </div>
                                     {aiSuggestions.map((sug, i) => (
                                         <div key={i} className="suggestion-item">
                                             <div className="sugg-left">
                                                 <h5>{sug.title}</h5>
-                                                <span>📅 Day {sug.daysAfterPlanting} ({new Date(sug.startDate).toLocaleDateString()})</span>
+                                                <span>📅 {t("calendarUi.day")} {sug.daysAfterPlanting} ({new Date(sug.startDate).toLocaleDateString()})</span>
                                                 <p>{sug.description}</p>
                                             </div>
                                             <button onClick={() => handleAddAISuggestion(sug)} className="add-sugg-btn">

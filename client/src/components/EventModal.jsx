@@ -42,14 +42,14 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
             }}>
                 <h3 style={{
                     fontSize: "20px", fontWeight: 600, marginBottom: "16px",
-                    fontFamily: "'Outfit', sans-serif", color: "#f8fafc"
+                    fontFamily: "var(--font-heading)", color: "#f8fafc"
                 }}>
-                    {event ? t("calendar.editEvent", "Edit Event") : t("calendar.addEvent", "Add Event")}
+                    {event ? t("calendarUi.editEvent") : t("calendarUi.addEvent")}
                 </h3>
                 
                 <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("common.title", "Title")}</label>
+                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendarUi.title")}</label>
                         <input
                             type="text" required value={title} onChange={(e) => setTitle(e.target.value)}
                             style={{
@@ -61,7 +61,7 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
 
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
                         <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                            <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("common.type", "Type")}</label>
+                            <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendarUi.type")}</label>
                             <select
                                 value={eventType} onChange={(e) => setEventType(e.target.value)}
                                 style={{
@@ -74,14 +74,14 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                                 <option value="pesticide">🐛 {t("calendar.pesticide")}</option>
                                 <option value="harvest">🌾 {t("calendar.harvest")}</option>
                                 <option value="sowing">🌱 {t("calendar.sowing")}</option>
-                                <option value="soil-prep">🚜 Soil Prep</option>
-                                <option value="pruning">✂️ Pruning</option>
-                                <option value="inspection">🔍 Inspection</option>
-                                <option value="other">📝 Other</option>
+                                <option value="soil-prep">🚜 {t("calendarUi.soilPrep")}</option>
+                                <option value="pruning">✂️ {t("calendarUi.pruning")}</option>
+                                <option value="inspection">🔍 {t("calendarUi.inspection")}</option>
+                                <option value="other">📝 {t("calendarUi.other")}</option>
                             </select>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                            <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("common.priority", "Priority")}</label>
+                            <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendarUi.priority")}</label>
                             <select
                                 value={priority} onChange={(e) => setPriority(e.target.value)}
                                 style={{
@@ -89,9 +89,9 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                                     border: "1px solid rgba(255,255,255,0.08)", color: "#f8fafc", outline: "none"
                                 }}
                             >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
+                                <option value="low">{t("calendarUi.low")}</option>
+                                <option value="medium">{t("calendarUi.medium")}</option>
+                                <option value="high">{t("calendarUi.high")}</option>
                             </select>
                         </div>
                     </div>
@@ -101,7 +101,7 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                             <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendar.crop", "Crop")}</label>
                             <input
                                 type="text" value={cropName} onChange={(e) => setCropName(e.target.value)}
-                                placeholder="e.g. Wheat"
+                                placeholder={t("calendarUi.cropExample")}
                                 style={{
                                     padding: "10px", borderRadius: "10px", background: "rgba(15,23,42,0.6)",
                                     border: "1px solid rgba(255,255,255,0.08)", color: "#f8fafc", outline: "none"
@@ -117,7 +117,7 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                                     border: "1px solid rgba(255,255,255,0.08)", color: "#f8fafc", outline: "none"
                                 }}
                             >
-                                <option value="">-- None --</option>
+                                <option value="">{t("calendarUi.none")}</option>
                                 {fields.map(f => (
                                     <option key={f._id} value={f._id}>{f.name}</option>
                                 ))}
@@ -126,7 +126,7 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                     </div>
 
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("common.date", "Date & Time")}</label>
+                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendarUi.dateTime")}</label>
                         <input
                             type="datetime-local" required value={startDate} onChange={(e) => setStartDate(e.target.value)}
                             style={{
@@ -137,7 +137,7 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
                     </div>
 
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("common.description", "Description")}</label>
+                        <label style={{ fontSize: "13px", color: "#94a3b8" }}>{t("calendarUi.description")}</label>
                         <textarea
                             rows="3" value={description} onChange={(e) => setDescription(e.target.value)}
                             style={{

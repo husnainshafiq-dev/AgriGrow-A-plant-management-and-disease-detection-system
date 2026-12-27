@@ -1008,6 +1008,17 @@
     line-height: 1.3 !important;
 }
 
+body.rtl .landing-footer.dashboard-footer .footer-content {
+    white-space: normal !important;
+    flex-wrap: wrap;
+    line-height: 1.8 !important;
+}
+
+body.rtl .landing-footer.dashboard-footer .footer-tech-note,
+body.rtl .landing-footer.dashboard-footer .footer-brand {
+    line-height: 1.8 !important;
+}
+
 /* Responsive Adjustments */
 @media (max-width: 900px) {
     .landing-footer {

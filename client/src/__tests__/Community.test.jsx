@@ -1,6 +1,11 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import Community from '../Community';
+import { uiTranslations } from '../i18n/uiTranslations';
+
+vi.mock('../context/LanguageContext', () => ({
+    useLanguage: () => ({ t: (key, fallback) => key.split('.').reduce((value, part) => value?.[part], uiTranslations.en) ?? fallback ?? key }),
+}));
 
 let currentUser = { id: 'farmer-1', name: 'Farmer One', email: 'farmer@agrigrow.com', role: 'farmer' };
 let mockIsAuthenticated = true;

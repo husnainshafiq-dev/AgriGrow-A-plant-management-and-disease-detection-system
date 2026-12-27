@@ -9,7 +9,7 @@
     background-color: #030712;
     position: relative;
     overflow-x: hidden;
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-body);
 }
 
 /* Background Ambient Glow Mesh */

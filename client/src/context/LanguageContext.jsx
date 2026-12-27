@@ -1,22 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import en from "../i18n/en.json";
+import ur from "../i18n/ur.json";
+import pa from "../i18n/pa.json";
+import { uiTranslations } from "../i18n/uiTranslations";
 
 const LanguageContext = createContext(null);
-
-/* ── load translations lazily ──────────────────────────────────── */
-const translationCache = {};
-
-async function loadTranslations(lang) {
-    if (translationCache[lang]) return translationCache[lang];
-    try {
-        const mod = await import(`../i18n/${lang}.json`);
-        translationCache[lang] = mod.default || mod;
-        return translationCache[lang];
-    } catch {
-        console.warn(`Translation file for "${lang}" not found, falling back to English.`);
-        if (lang !== "en") return loadTranslations("en");
-        return {};
-    }
-}
+const baseTranslations = { en, ur, pa };
 
 /* ── dot-path resolver ─────────────────────────────────────────── */
 function resolve(obj, path, fallback) {
@@ -30,21 +19,13 @@ function resolve(obj, path, fallback) {
 }
 
 export function LanguageProvider({ children }) {
-    const [language, setLanguageState] = useState(
-        () => localStorage.getItem("agrigrow_lang") || "en"
-    );
-    const [translations, setTranslations] = useState({});
-    const [ready, setReady] = useState(false);
+    const [language, setLanguageState] = useState(() => {
+        const saved = localStorage.getItem("agrigrow_lang");
+        return baseTranslations[saved] ? saved : "en";
+    });
 
-    /* ── load translations when language changes ───────────────── */
+    /* Keep document direction and language in sync with the selected copy. */
     useEffect(() => {
-        setReady(false);
-        loadTranslations(language).then((t) => {
-            setTranslations(t);
-            setReady(true);
-        });
-
-        /* RTL handling */
         const rtlLangs = ["ur", "pa"];
         document.documentElement.dir = rtlLangs.includes(language) ? "rtl" : "ltr";
         document.documentElement.lang = language;
@@ -60,16 +41,16 @@ export function LanguageProvider({ children }) {
     /* ── translation function ────────────────────────────── */
     const t = useCallback(
         (key, fallback) => {
-            return resolve(translations, key, fallback ?? key);
+            return resolve(uiTranslations[language], key, resolve(baseTranslations[language], key, fallback ?? key));
         },
-        [translations]
+        [language]
     );
 
     const isRtl = language === "ur" || language === "pa";
 
     const value = useMemo(
-        () => ({ language, setLanguage, t, isRtl, ready }),
-        [language, setLanguage, t, isRtl, ready]
+        () => ({ language, setLanguage, t, isRtl, ready: true }),
+        [language, setLanguage, t, isRtl]
     );
 
     return (

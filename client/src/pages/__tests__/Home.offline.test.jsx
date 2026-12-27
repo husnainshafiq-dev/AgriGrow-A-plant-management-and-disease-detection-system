@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from '../Home';
+import { uiTranslations } from '../../i18n/uiTranslations';
 
 const detector = vi.hoisted(() => ({
     marked: false,
@@ -16,7 +17,7 @@ vi.mock('../../offlineModel', () => ({
     isModelLoaded: detector.loaded,
 }));
 vi.mock('../../context/LanguageContext', () => ({
-    useLanguage: () => ({ t: (key) => key }),
+    useLanguage: () => ({ t: (key) => key.split('.').reduce((value, part) => value?.[part], uiTranslations.en) ?? key }),
 }));
 vi.mock('../../offlineStorage', () => ({
     saveOfflineScan: vi.fn(),

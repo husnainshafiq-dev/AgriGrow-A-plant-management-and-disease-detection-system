@@ -96,15 +96,15 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                     {/* Install app btn */}
                     {installPrompt && (
                         <button className="install-btn" onClick={handleInstall}>
-                            📲 Install
+                            📲 {t("shell.install")}
                         </button>
                     )}
 
                     {/* Admin Dashboard Badge for Admins */}
                     {isAuthenticated && ["superadmin", "admin", "editor"].includes(user?.role) && (
-                        <Link to="/admin" className="nav-admin-badge" title="Admin Dashboard">
+                        <Link to="/admin" className="nav-admin-badge" title={t("shell.adminDashboard")}>
                             <span className="admin-badge-icon">🛡️</span>
-                            <span>Admin</span>
+                            <span>{t("shell.admin")}</span>
                         </Link>
                     )}
 
@@ -114,11 +114,11 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                             <button
                                 onClick={() => setDropdownOpen(!dropdownOpen)}
                                 className="nav-profile-trigger"
-                                aria-label="Toggle user profile menu"
+                                aria-label={t("shell.profileMenu")}
                             >
                                 <img
                                     src={getAvatarUrl(user?.avatar) || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40&h=40&fit=crop&crop=face"}
-                                    alt="User Avatar"
+                                    alt={t("shell.userAvatar")}
                                     className="nav-avatar-img"
                                     onError={(e) => {
                                         e.target.onerror = null;
@@ -131,15 +131,15 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                             {dropdownOpen && (
                                 <div className="profile-dropdown">
                                     <div className="profile-dropdown-header">
-                                        <div className="profile-user-name">{user?.name || "Farmer"}</div>
+                                        <div className="profile-user-name">{user?.name || t("shell.farmer")}</div>
                                         <div className="profile-user-role">
                                             {user?.role === "superadmin"
-                                                ? "👑 Super Admin"
+                                                ? `👑 ${t("shell.superAdmin")}`
                                                 : user?.role === "admin"
-                                                ? "🛡️ Administrator"
+                                                ? `🛡️ ${t("shell.administrator")}`
                                                 : user?.role === "editor"
-                                                ? "✏️ Editor"
-                                                : "🌱 Farmer"}
+                                                ? `✏️ ${t("shell.editor")}`
+                                                : `🌱 ${t("shell.farmer")}`}
                                         </div>
                                     </div>
                                     <div className="profile-dropdown-divider" />
@@ -154,7 +154,7 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                                     {["superadmin", "admin", "editor"].includes(user?.role) && (
                                         <Link to="/admin" onClick={() => setDropdownOpen(false)} className="profile-dropdown-item nav-admin-link">
                                             <span className="dropdown-item-icon">⚙️</span>
-                                            <span>Admin Dashboard</span>
+                                            <span>{t("shell.adminDashboard")}</span>
                                         </Link>
                                     )}
                                     <div className="profile-dropdown-divider" />
@@ -177,7 +177,7 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                 <button
                     className={`hamburger-btn ${mobileMenuOpen ? "open" : ""}`}
                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                    aria-label="Toggle Menu"
+                    aria-label={t("shell.toggleMenu")}
                 >
                     <span className="bar bar-1"></span>
                     <span className="bar bar-2"></span>
@@ -222,7 +222,7 @@ export default function Navbar({ modelReady, loadingStatus, isOnline, installPro
                                 {["superadmin", "admin", "editor"].includes(user?.role) && (
                                     <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="drawer-link nav-admin-link">
                                         <span className="drawer-icon">⚙️</span>
-                                        <span className="drawer-text">Admin</span>
+                                        <span className="drawer-text">{t("shell.admin")}</span>
                                     </Link>
                                 )}
                             </>

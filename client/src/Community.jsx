@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { useLanguage } from "./context/LanguageContext";
 import "./Community.css";
 
 const BLOG_CATEGORIES = [
@@ -11,6 +12,14 @@ const BLOG_CATEGORIES = [
     ["success-stories", "Success Stories", "🏆"],
     ["general", "General Farming", "🚜"],
 ];
+const BLOG_CATEGORY_KEYS = {
+    "disease-treatment": "diseaseTreatment",
+    "crop-guides": "cropGuides",
+    "soil-care": "soilCare",
+    "weather-tips": "weatherTips",
+    "success-stories": "successStories",
+    general: "generalFarming",
+};
 
 const emptyPost = {
     title: "",
@@ -33,6 +42,7 @@ const emptyThread = {
 
 function Community({ onBack }) {
     const { user, isAuthenticated } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     // Active tab: 'blog' | 'forum' | 'submit' | 'notifications'
@@ -453,9 +463,9 @@ function Community({ onBack }) {
                 <header className="community-header-hero">
                     <div className="community-container">
                         <div className="community-hero-content">
-                            <h1>🌾 AgriGrow Community Hub</h1>
+                            <h1>🌾 {t("communityUi.title")}</h1>
                             <p className="community-tagline">
-                                Field Guides, Agronomist Advice & Discussion Forum
+                                {t("communityUi.tagline")}
                             </p>
                         </div>
                     </div>
@@ -463,9 +473,9 @@ function Community({ onBack }) {
                 <div className="community-container auth-gate-container">
                     <div className="auth-gate-card glass-panel">
                         <div className="auth-gate-icon">👥</div>
-                        <h2>AgriGrow Community Hub</h2>
+                        <h2>{t("communityUi.title")}</h2>
                         <p className="auth-gate-desc">
-                            Field guides, discussions, agronomist advice, and post commenting are features for registered AgriGrow members. Please log in to view discussions and share with fellow farmers.
+                            {t("communityUi.authHint")}
                         </p>
                         <div className="auth-gate-actions">
                             <button
@@ -473,14 +483,14 @@ function Community({ onBack }) {
                                 onClick={() => navigate("/login?redirect=" + encodeURIComponent("/community"))}
                                 className="btn-primary auth-gate-btn"
                             >
-                                🔐 Log In to View Community
+                                🔐 {t("communityUi.login")}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => navigate("/register?redirect=" + encodeURIComponent("/community"))}
                                 className="btn-secondary auth-gate-btn"
                             >
-                                🌱 Create Free Account
+                                🌱 {t("communityUi.create")}
                             </button>
                         </div>
                     </div>
@@ -503,20 +513,19 @@ function Community({ onBack }) {
                 <header className="community-hero">
                     <div className="hero-top-row">
                         {onBack && (
-                            <button className="back-btn" onClick={onBack} title="Return to Home">
-                                ← Back
+                            <button className="back-btn" onClick={onBack} title={t("communityUi.back")}>
+                                ← {t("communityUi.back")}
                             </button>
                         )}
                         <span className="community-live-badge">
-                            <span className="pulse-dot"></span> Active Farmer Network
+                            <span className="pulse-dot"></span> {t("communityUi.active")}
                         </span>
                     </div>
 
                     <div className="hero-content">
-                        <h1>AgriGrow Community Hub</h1>
+                        <h1>{t("communityUi.title")}</h1>
                         <p className="hero-subtitle">
-                            Connect with progressive growers, certified agronomists, and researchers across Pakistan.
-                            Access verified crop protection guides, troubleshoot field problems, and share practical wisdom.
+                            {t("communityUi.description")}
                         </p>
 
                         {/* Community Live Stats Bar */}
@@ -525,28 +534,28 @@ function Community({ onBack }) {
                                 <span className="stat-icon">📚</span>
                                 <div className="stat-info">
                                     <span className="stat-val">{stats.guideCount}</span>
-                                    <span className="stat-lbl">Field Guides</span>
+                                    <span className="stat-lbl">{t("communityUi.guides")}</span>
                                 </div>
                             </div>
                             <div className="stat-card">
                                 <span className="stat-icon">💬</span>
                                 <div className="stat-info">
                                     <span className="stat-val">{stats.threadCount}</span>
-                                    <span className="stat-lbl">Discussions</span>
+                                    <span className="stat-lbl">{t("communityUi.discussions")}</span>
                                 </div>
                             </div>
                             <div className="stat-card">
                                 <span className="stat-icon">✅</span>
                                 <div className="stat-info">
                                     <span className="stat-val">{stats.solvedPct}%</span>
-                                    <span className="stat-lbl">Questions Solved</span>
+                                    <span className="stat-lbl">{t("communityUi.solved")}</span>
                                 </div>
                             </div>
                             <div className="stat-card">
                                 <span className="stat-icon">👥</span>
                                 <div className="stat-info">
                                     <span className="stat-val">{stats.memberCount}</span>
-                                    <span className="stat-lbl">Growers & Experts</span>
+                                    <span className="stat-lbl">{t("communityUi.members")}</span>
                                 </div>
                             </div>
                         </div>
@@ -557,13 +566,13 @@ function Community({ onBack }) {
                                 className="cta-btn primary"
                                 onClick={() => { setTab("forum"); setSubmitType("thread"); }}
                             >
-                                💬 Join Discussions
+                                💬 {t("communityUi.join")}
                             </button>
                             <button
                                 className="cta-btn secondary"
                                 onClick={() => { setTab("submit"); setSubmitType("guide"); }}
                             >
-                                ✍️ Publish a Guide
+                                ✍️ {t("communityUi.publish")}
                             </button>
                         </div>
                     </div>
@@ -576,7 +585,7 @@ function Community({ onBack }) {
                         onClick={() => { setTab("blog"); setSelectedPost(null); }}
                     >
                         <span className="tab-icon">📖</span>
-                        <span>Field Guides & Articles</span>
+                        <span>{t("communityUi.guideArticles")}</span>
                         <span className="tab-count">{posts.length}</span>
                     </button>
                     <button
@@ -584,7 +593,7 @@ function Community({ onBack }) {
                         onClick={() => { setTab("forum"); setSelectedThread(null); }}
                     >
                         <span className="tab-icon">💬</span>
-                        <span>Discussion Forum</span>
+                        <span>{t("communityUi.forum")}</span>
                         <span className="tab-count">{threads.length}</span>
                     </button>
                     <button
@@ -592,14 +601,14 @@ function Community({ onBack }) {
                         onClick={() => setTab("submit")}
                     >
                         <span className="tab-icon">✍️</span>
-                        <span>Share Knowledge</span>
+                        <span>{t("communityUi.share")}</span>
                     </button>
                     <button
                         className={`tab-btn ${tab === "notifications" ? "active" : ""}`}
                         onClick={() => setTab("notifications")}
                     >
                         <span className="tab-icon">🔔</span>
-                        <span>Status & Alerts</span>
+                        <span>{t("communityUi.alerts")}</span>
                         {notifications.length > 0 && <span className="tab-count notif">{notifications.length}</span>}
                     </button>
                 </nav>
@@ -623,7 +632,7 @@ function Community({ onBack }) {
                                 <span className="search-icon">🔍</span>
                                 <input
                                     type="text"
-                                    placeholder="Search by topic, disease, crop, or keywords..."
+                                    placeholder={t("communityUi.searchGuides")}
                                     value={blogSearch}
                                     onChange={(e) => setBlogSearch(e.target.value)}
                                 />
@@ -637,7 +646,7 @@ function Community({ onBack }) {
                                     className={`category-chip ${blogCategory === "all" ? "active" : ""}`}
                                     onClick={() => setBlogCategory("all")}
                                 >
-                                    🌟 All Guides
+                                    🌟 {t("communityUi.allGuides")}
                                 </button>
                                 {BLOG_CATEGORIES.map(([id, label, icon]) => (
                                     <button
@@ -645,7 +654,7 @@ function Community({ onBack }) {
                                         className={`category-chip ${blogCategory === id ? "active" : ""}`}
                                         onClick={() => setBlogCategory(id)}
                                     >
-                                        <span>{icon}</span> {label}
+                                        <span>{icon}</span> {t(`communityUi.${BLOG_CATEGORY_KEYS[id]}`, label)}
                                     </button>
                                 ))}
                             </div>
@@ -655,10 +664,10 @@ function Community({ onBack }) {
                         {filteredPosts.length === 0 ? (
                             <div className="empty-state-panel glass-panel">
                                 <span className="empty-emoji">🌾</span>
-                                <h3>No matching guides found</h3>
-                                <p>Try clearing your search terms or select another category.</p>
+                                <h3>{t("communityUi.noGuides")}</h3>
+                                <p>{t("communityUi.noGuidesHint")}</p>
                                 <button className="btn-reset" onClick={() => { setBlogCategory("all"); setBlogSearch(""); }}>
-                                    Show All Guides
+                                    {t("communityUi.showGuides")}
                                 </button>
                             </div>
                         ) : (
@@ -680,7 +689,7 @@ function Community({ onBack }) {
                                                     </div>
                                                 )}
                                                 <span className="guide-category-tag">
-                                                    {catInfo[2]} {catInfo[1]}
+                                                    {catInfo[2]} {t(`communityUi.${BLOG_CATEGORY_KEYS[post.category]}`, catInfo[1])}
                                                 </span>
                                             </div>
 
@@ -737,7 +746,7 @@ function Community({ onBack }) {
                                 <span className="search-icon">🔍</span>
                                 <input
                                     type="text"
-                                    placeholder="Search discussions by topic, symptom, or question..."
+                                    placeholder={t("communityUi.searchDiscussions")}
                                     value={forumSearch}
                                     onChange={(e) => setForumSearch(e.target.value)}
                                 />
@@ -752,7 +761,7 @@ function Community({ onBack }) {
                                     onChange={(e) => setForumCategory(e.target.value)}
                                     className="forum-select"
                                 >
-                                    <option value="all">📂 All Categories</option>
+                                    <option value="all">📂 {t("communityUi.allCategories")}</option>
                                     {categories.map(c => (
                                         <option key={c._id} value={c.slug}>{c.name}</option>
                                     ))}
@@ -763,19 +772,19 @@ function Community({ onBack }) {
                                         className={`status-pill ${forumFilter === "all" ? "active" : ""}`}
                                         onClick={() => setForumFilter("all")}
                                     >
-                                        All ({threads.length})
+                                        {t("communityUi.all")} ({threads.length})
                                     </button>
                                     <button
                                         className={`status-pill ${forumFilter === "solved" ? "active" : ""}`}
                                         onClick={() => setForumFilter("solved")}
                                     >
-                                        ✅ Solved
+                                        ✅ {t("communityUi.solvedState")}
                                     </button>
                                     <button
                                         className={`status-pill ${forumFilter === "open" ? "active" : ""}`}
                                         onClick={() => setForumFilter("open")}
                                     >
-                                        💬 Open
+                                        💬 {t("communityUi.open")}
                                     </button>
                                 </div>
 
@@ -783,7 +792,7 @@ function Community({ onBack }) {
                                     className="btn-new-thread"
                                     onClick={() => { setTab("submit"); setSubmitType("thread"); }}
                                 >
-                                    + Start Discussion
+                                    + {t("communityUi.start")}
                                 </button>
                             </div>
                         </div>
@@ -792,21 +801,21 @@ function Community({ onBack }) {
                         {filteredThreads.length === 0 ? (
                             <div className="empty-state-panel glass-panel">
                                 <span className="empty-emoji">💬</span>
-                                <h3>No discussions found</h3>
-                                <p>Be the first to start a conversation in this category!</p>
+                                <h3>{t("communityUi.noDiscussions")}</h3>
+                                <p>{t("communityUi.noDiscussionsHint")}</p>
                                 <button
                                     className="cta-btn primary"
                                     onClick={() => { setTab("submit"); setSubmitType("thread"); }}
                                     style={{ marginTop: "12px" }}
                                 >
-                                    + Start a Discussion
+                                    + {t("communityUi.startOne")}
                                 </button>
                             </div>
                         ) : (
                             <div className="threads-list">
                                 {filteredThreads.map(thread => {
                                     const catColor = thread.category?.color || "#10b981";
-                                    const catName = thread.category?.name || "General";
+                                    const catName = thread.category?.name || t("communityUi.general");
                                     return (
                                         <article
                                             key={thread._id}
@@ -820,9 +829,9 @@ function Community({ onBack }) {
                                                         {catName}
                                                     </span>
                                                     {thread.isSolved ? (
-                                                        <span className="solved-badge">✓ Solved</span>
+                                                        <span className="solved-badge">✓ {t("communityUi.solvedState")}</span>
                                                     ) : (
-                                                        <span className="open-badge">💬 Open Discussion</span>
+                                                        <span className="open-badge">💬 {t("communityUi.openDiscussion")}</span>
                                                     )}
                                                 </div>
 
@@ -850,7 +859,7 @@ function Community({ onBack }) {
                                                             ▲ {thread.guestUpvoteCount || thread.upvotes?.length || 0}
                                                         </button>
                                                         <span className="reply-count-pill">
-                                                            💬 {thread.replyCount || 0} {thread.replyCount === 1 ? "reply" : "replies"}
+                                                            💬 {thread.replyCount || 0} {thread.replyCount === 1 ? t("communityUi.reply") : t("communityUi.replies")}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -876,29 +885,29 @@ function Community({ onBack }) {
                                     className={`type-btn ${submitType === "guide" ? "active" : ""}`}
                                     onClick={() => setSubmitType("guide")}
                                 >
-                                    📖 Submit a Farmer Guide
+                                    📖 {t("communityUi.submitGuide")}
                                 </button>
                                 <button
                                     type="button"
                                     className={`type-btn ${submitType === "thread" ? "active" : ""}`}
                                     onClick={() => setSubmitType("thread")}
                                 >
-                                    💬 Start a Forum Discussion
+                                    💬 {t("communityUi.startForum")}
                                 </button>
                             </div>
 
                             {submitType === "guide" ? (
                                 <form onSubmit={submitBlogPost} className="modern-form">
                                     <div className="form-info-notice">
-                                        💡 <strong>Grower's Tip:</strong> Articles submitted here are reviewed by agronomists before publication to guarantee scientific accuracy and safe practices for our community.
+                                        💡 <strong>{t("communityUi.growersTip")}</strong> {t("communityUi.growersTipText")}
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Guide Title *</label>
+                                        <label>{t("communityUi.guideTitle")}</label>
                                         <input
                                             type="text"
                                             required
-                                            placeholder="e.g. Managing Whitefly in Cotton: Integrated Pest Management Schedule"
+                                            placeholder={t("communityUi.guideTitleExample")}
                                             value={postForm.title}
                                             onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
                                         />
@@ -906,21 +915,21 @@ function Community({ onBack }) {
 
                                     <div className="form-row">
                                         <div className="form-group">
-                                            <label>Author / Contributor Name *</label>
+                                            <label>{t("communityUi.author")}</label>
                                             <input
                                                 type="text"
                                                 required
-                                                placeholder="e.g. Chaudhry Aslam or Dr. Tariq"
+                                                placeholder={t("communityUi.authorExample")}
                                                 value={postForm.authorName}
                                                 onChange={(e) => setPostForm({ ...postForm, authorName: e.target.value })}
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label>Email Address *</label>
+                                            <label>{t("communityUi.email")}</label>
                                             <input
                                                 type="email"
                                                 required
-                                                placeholder="For editorial notification updates"
+                                                placeholder={t("communityUi.emailNotice")}
                                                 value={postForm.submitterEmail}
                                                 onChange={(e) => setPostForm({ ...postForm, submitterEmail: e.target.value })}
                                             />
@@ -929,21 +938,21 @@ function Community({ onBack }) {
 
                                     <div className="form-row">
                                         <div className="form-group">
-                                            <label>Category *</label>
+                                            <label>{t("communityUi.category")}</label>
                                             <select
                                                 value={postForm.category}
                                                 onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
                                             >
                                                 {BLOG_CATEGORIES.map(([val, label, icon]) => (
-                                                    <option key={val} value={val}>{icon} {label}</option>
+                                                    <option key={val} value={val}>{icon} {t(`communityUi.${BLOG_CATEGORY_KEYS[val]}`, label)}</option>
                                                 ))}
                                             </select>
                                         </div>
                                         <div className="form-group">
-                                            <label>Tags (Comma-separated)</label>
+                                            <label>{t("communityUi.tags")}</label>
                                             <input
                                                 type="text"
-                                                placeholder="e.g. cotton, whitefly, punjab, spray"
+                                                placeholder={t("communityUi.tagsExample")}
                                                 value={postForm.tags}
                                                 onChange={(e) => setPostForm({ ...postForm, tags: e.target.value })}
                                             />
@@ -951,7 +960,7 @@ function Community({ onBack }) {
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Cover Image URL (Optional)</label>
+                                        <label>{t("communityUi.cover")}</label>
                                         <input
                                             type="url"
                                             placeholder="https://example.com/field-photo.jpg"
@@ -961,21 +970,21 @@ function Community({ onBack }) {
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Summary / Excerpt</label>
+                                        <label>{t("communityUi.summary")}</label>
                                         <textarea
                                             rows="2"
-                                            placeholder="Short 1-2 sentence overview of your recommendations..."
+                                            placeholder={t("communityUi.summaryExample")}
                                             value={postForm.excerpt}
                                             onChange={(e) => setPostForm({ ...postForm, excerpt: e.target.value })}
                                         />
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Detailed Content *</label>
+                                        <label>{t("communityUi.content")}</label>
                                         <textarea
                                             rows="8"
                                             required
-                                            placeholder="Write your detailed agronomy guide, symptoms to look for, recommended treatments, dosage per acre, and precautions..."
+                                            placeholder={t("communityUi.contentExample")}
                                             value={postForm.content}
                                             onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
                                         />
@@ -983,22 +992,22 @@ function Community({ onBack }) {
 
                                     <div className="form-actions-row">
                                         <button type="submit" disabled={loading} className="btn-submit-action">
-                                            {loading ? "Submitting..." : "🚀 Submit for Agronomist Review"}
+                                            {loading ? t("communityUi.submitting") : `🚀 ${t("communityUi.submitReview")}`}
                                         </button>
                                     </div>
                                 </form>
                             ) : (
                                 <form onSubmit={submitThread} className="modern-form">
                                     <div className="form-info-notice">
-                                        💡 <strong>Community Forum:</strong> Ask any question regarding crop pests, fertilizers, tubewells, or mandi rates. Fellow farmers and local agronomists will jump in to help!
+                                        💡 <strong>{t("communityUi.forumTip")}</strong> {t("communityUi.forumTipText")}
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Discussion Question or Topic *</label>
+                                        <label>{t("communityUi.question")}</label>
                                         <input
                                             type="text"
                                             required
-                                            placeholder="e.g. Irregular brown blotches appearing on potato leaves after frost"
+                                            placeholder={t("communityUi.questionExample")}
                                             value={threadForm.title}
                                             onChange={(e) => setThreadForm({ ...threadForm, title: e.target.value })}
                                         />
@@ -1006,17 +1015,17 @@ function Community({ onBack }) {
 
                                     <div className="form-row">
                                         <div className="form-group">
-                                            <label>Your Name *</label>
+                                            <label>{t("communityUi.yourName")}</label>
                                             <input
                                                 type="text"
                                                 required
-                                                placeholder="e.g. Asim (Multan)"
+                                                placeholder={t("communityUi.nameExample")}
                                                 value={threadForm.authorName}
                                                 onChange={(e) => setThreadForm({ ...threadForm, authorName: e.target.value })}
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label>Forum Category *</label>
+                                            <label>{t("communityUi.forumCategory")}</label>
                                             <select
                                                 value={threadForm.categorySlug}
                                                 onChange={(e) => setThreadForm({ ...threadForm, categorySlug: e.target.value })}
@@ -1029,11 +1038,11 @@ function Community({ onBack }) {
                                     </div>
 
                                     <div className="form-group">
-                                        <label>Details / Background *</label>
+                                        <label>{t("communityUi.details")}</label>
                                         <textarea
                                             rows="6"
                                             required
-                                            placeholder="Provide background on the crop age, soil type, previous sprays, weather conditions, or what solutions you have already tested..."
+                                            placeholder={t("communityUi.detailsExample")}
                                             value={threadForm.body}
                                             onChange={(e) => setThreadForm({ ...threadForm, body: e.target.value })}
                                         />
@@ -1041,7 +1050,7 @@ function Community({ onBack }) {
 
                                     <div className="form-actions-row">
                                         <button type="submit" disabled={loading} className="btn-submit-action">
-                                            {loading ? "Publishing..." : "💬 Start Discussion"}
+                                            {loading ? t("communityUi.publishing") : `💬 ${t("communityUi.start")}`}
                                         </button>
                                     </div>
                                 </form>
@@ -1056,15 +1065,15 @@ function Community({ onBack }) {
                 {tab === "notifications" && (
                     <div className="tab-view-content">
                         <div className="notifications-container glass-panel">
-                            <h2>Submission & Approval Status</h2>
+                            <h2>{t("communityUi.approval")}</h2>
                             <p className="section-desc">
-                                Track the review status of your submitted guides and community discussions.
+                                {t("communityUi.approvalHint")}
                             </p>
 
                             <div className="notif-query-row">
                                 <input
                                     type="email"
-                                    placeholder="Enter your email address used for submission"
+                                    placeholder={t("communityUi.emailSearch")}
                                     value={notificationEmail}
                                     onChange={(e) => setNotificationEmail(e.target.value)}
                                 />
@@ -1074,7 +1083,7 @@ function Community({ onBack }) {
                                     disabled={notifLoading}
                                     className="btn-query"
                                 >
-                                    {notifLoading ? "Checking..." : "🔍 Check Status"}
+                                    {notifLoading ? t("communityUi.checking") : `🔍 ${t("communityUi.checkStatus")}`}
                                 </button>
                             </div>
 
@@ -1082,7 +1091,7 @@ function Community({ onBack }) {
                                 {notifications.length === 0 ? (
                                     <div className="empty-state-panel">
                                         <span className="empty-emoji">🔔</span>
-                                        <p>No notifications found for this email address.</p>
+                                        <p>{t("communityUi.noNotifications")}</p>
                                     </div>
                                 ) : (
                                     notifications.map(note => (
@@ -1112,7 +1121,7 @@ function Community({ onBack }) {
                     <div className="reader-modal glass-panel" onClick={(e) => e.stopPropagation()}>
                         <div className="reader-modal-header">
                             <span className="reader-category-pill">
-                                {BLOG_CATEGORIES.find(([id]) => id === selectedPost.category)?.[1] || selectedPost.category}
+                                {t(`communityUi.${BLOG_CATEGORY_KEYS[selectedPost.category]}`, BLOG_CATEGORIES.find(([id]) => id === selectedPost.category)?.[1] || selectedPost.category)}
                             </span>
                             <button className="reader-close-btn" onClick={() => setSelectedPost(null)}>✕</button>
                         </div>
@@ -1131,11 +1140,11 @@ function Community({ onBack }) {
                                 <div>
                                     <div className="author-name">{selectedPost.authorName}</div>
                                     <div className="post-date">
-                                        Published on {new Date(selectedPost.publishedAt || selectedPost.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
+                                        {t("communityUi.publishedOn")} {new Date(selectedPost.publishedAt || selectedPost.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
                                     </div>
                                 </div>
                             </div>
-                            <span className="reader-view-count">👁️ {selectedPost.viewCount || 0} views</span>
+                            <span className="reader-view-count">👁️ {selectedPost.viewCount || 0} {t("communityUi.views")}</span>
                         </div>
 
                         <div className="reader-article-content">
@@ -1146,11 +1155,11 @@ function Community({ onBack }) {
 
                         {/* Comments Section */}
                         <div className="reader-comments-section">
-                            <h3>Comments & Discussion ({(selectedPost.comments || []).length})</h3>
+                            <h3>{t("communityUi.comments")} ({(selectedPost.comments || []).length})</h3>
 
                             <div className="comments-list">
                                 {(selectedPost.comments || []).length === 0 ? (
-                                    <p className="no-comments-msg">No comments yet. Be the first to share your thoughts or field experience!</p>
+                                    <p className="no-comments-msg">{t("communityUi.noComments")}</p>
                                 ) : (
                                     selectedPost.comments.map(c => (
                                         <div key={c._id} className="comment-bubble">
@@ -1170,7 +1179,7 @@ function Community({ onBack }) {
                                     <div className="comment-inputs-row">
                                         <input
                                             type="text"
-                                            placeholder="Your name..."
+                                            placeholder={t("communityUi.yourNamePlaceholder")}
                                             value={commentAuthor}
                                             onChange={(e) => setCommentAuthor(e.target.value)}
                                             className="comment-author-input"
@@ -1180,7 +1189,7 @@ function Community({ onBack }) {
                                         <textarea
                                             rows="3"
                                             required
-                                            placeholder="Add to this discussion..."
+                                            placeholder={t("communityUi.addComment")}
                                             value={commentText}
                                             onChange={(e) => setCommentText(e.target.value)}
                                         />
@@ -1189,20 +1198,20 @@ function Community({ onBack }) {
                                             disabled={submittingComment}
                                             className="btn-post-comment"
                                         >
-                                            {submittingComment ? "Posting..." : "Post Comment"}
+                                            {submittingComment ? t("communityUi.posting") : t("communityUi.postComment")}
                                         </button>
                                     </div>
                                 </form>
                             ) : (
                                 <div className="comment-login-gate">
                                     <span className="comment-gate-icon">🔒</span>
-                                    <p>Please log in to leave a comment and share your field experience.</p>
+                                    <p>{t("communityUi.loginCommentHint")}</p>
                                     <button
                                         type="button"
                                         className="btn-login-prompt"
                                         onClick={() => navigate("/login?redirect=" + encodeURIComponent("/community"))}
                                     >
-                                        Log In to Comment
+                                        {t("communityUi.loginComment")}
                                     </button>
                                 </div>
                             )}
@@ -1220,12 +1229,12 @@ function Community({ onBack }) {
                         <div className="reader-modal-header">
                             <div className="thread-modal-tags">
                                 <span className="thread-cat-badge" style={{ color: selectedThread.category?.color || "#10b981" }}>
-                                    {selectedThread.category?.name || "General"}
+                                    {selectedThread.category?.name || t("communityUi.general")}
                                 </span>
                                 {selectedThread.isSolved ? (
-                                    <span className="solved-badge">✓ Solved</span>
+                                    <span className="solved-badge">✓ {t("communityUi.solvedState")}</span>
                                 ) : (
-                                    <span className="open-badge">💬 Open Discussion</span>
+                                    <span className="open-badge">💬 {t("communityUi.openDiscussion")}</span>
                                 )}
                             </div>
                             <button className="reader-close-btn" onClick={() => setSelectedThread(null)}>✕</button>
@@ -1241,7 +1250,7 @@ function Community({ onBack }) {
                                 <div>
                                     <div className="author-name">{selectedThread.authorName}</div>
                                     <div className="post-date">
-                                        Started on {new Date(selectedThread.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
+                                        {t("communityUi.startedOn")} {new Date(selectedThread.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
                                     </div>
                                 </div>
                             </div>
@@ -1251,7 +1260,7 @@ function Community({ onBack }) {
                                     className="upvote-pill"
                                     onClick={() => handleUpvoteThread(selectedThread._id)}
                                 >
-                                    ▲ {selectedThread.guestUpvoteCount || selectedThread.upvotes?.length || 0} Upvotes
+                                    ▲ {selectedThread.guestUpvoteCount || selectedThread.upvotes?.length || 0} {t("communityUi.upvotes")}
                                 </button>
                                 <button
                                     type="button"
@@ -1259,7 +1268,7 @@ function Community({ onBack }) {
                                     onClick={() => reportItem("forum-thread", selectedThread._id)}
                                     title="Report to admin"
                                 >
-                                    🚩 Report
+                                    🚩 {t("communityUi.report")}
                                 </button>
                             </div>
                         </div>
@@ -1270,11 +1279,11 @@ function Community({ onBack }) {
 
                         {/* Replies & Solutions */}
                         <div className="reader-comments-section">
-                            <h3>Community Answers & Advice ({replies.length})</h3>
+                            <h3>{t("communityUi.answers")} ({replies.length})</h3>
 
                             <div className="replies-flow-list">
                                 {replies.length === 0 ? (
-                                    <p className="no-comments-msg">No replies yet. Share your experience or agronomy advice below!</p>
+                                    <p className="no-comments-msg">{t("communityUi.noReplies")}</p>
                                 ) : (
                                     replies.map(reply => (
                                         <div
@@ -1283,7 +1292,7 @@ function Community({ onBack }) {
                                         >
                                             {reply.isSolution && (
                                                 <div className="solution-verified-ribbon">
-                                                    ⭐ Verified Farmer Solution
+                                                    ⭐ {t("communityUi.verified")}
                                                 </div>
                                             )}
                                             <div className="reply-header">
@@ -1316,11 +1325,11 @@ function Community({ onBack }) {
                             {/* Post a Reply Form / Gate */}
                             {isAuthenticated ? (
                                 <form onSubmit={submitReply} className="comment-input-form">
-                                    <h4>Contribute to this discussion:</h4>
+                                    <h4>{t("communityUi.contribute")}</h4>
                                     <div className="comment-inputs-row">
                                         <input
                                             type="text"
-                                            placeholder="Your name or credentials..."
+                                            placeholder={t("communityUi.yourCredentials")}
                                             value={replyAuthor}
                                             onChange={(e) => setReplyAuthor(e.target.value)}
                                             className="comment-author-input"
@@ -1330,7 +1339,7 @@ function Community({ onBack }) {
                                         <textarea
                                             rows="3"
                                             required
-                                            placeholder="Write your answer or troubleshooting recommendation..."
+                                            placeholder={t("communityUi.answerPlaceholder")}
                                             value={replyBody}
                                             onChange={(e) => setReplyBody(e.target.value)}
                                         />
@@ -1339,20 +1348,20 @@ function Community({ onBack }) {
                                             disabled={submittingReply}
                                             className="btn-post-comment"
                                         >
-                                            {submittingReply ? "Submitting..." : "💬 Submit Answer"}
+                                            {submittingReply ? t("communityUi.submitting") : `💬 ${t("communityUi.submitAnswer")}`}
                                         </button>
                                     </div>
                                 </form>
                             ) : (
                                 <div className="comment-login-gate">
                                     <span className="comment-gate-icon">🔒</span>
-                                    <p>Please log in to contribute an answer or troubleshooting recommendation.</p>
+                                    <p>{t("communityUi.loginReplyHint")}</p>
                                     <button
                                         type="button"
                                         className="btn-login-prompt"
                                         onClick={() => navigate("/login?redirect=" + encodeURIComponent("/community"))}
                                     >
-                                        Log In to Reply
+                                        {t("communityUi.loginReply")}
                                     </button>
                                 </div>
                             )}

@@ -10,8 +10,8 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function validate(file) {
-    if (!ALLOWED_TYPES.includes(file.type)) return "Please select a JPG, PNG or WebP image.";
-    if (file.size > MAX_FILE_SIZE) return "Image must be under 10 MB.";
+    if (!ALLOWED_TYPES.includes(file.type)) return "invalidType";
+    if (file.size > MAX_FILE_SIZE) return "tooLarge";
     return null;
 }
 
@@ -66,13 +66,13 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
     const handleFile = useCallback((f) => {
         if (!isOnline && offlineReadiness !== "ready") return;
         const msg = validate(f);
-        if (msg) { showError(msg); return; }
+        if (msg) { showError(t(`homeUi.${msg}`)); return; }
         setFile(f);
         setResult(null);
         const reader = new FileReader();
         reader.onload = (e) => setPreview(e.target.result);
         reader.readAsDataURL(f);
-    }, [isOnline, offlineReadiness]);
+    }, [isOnline, offlineReadiness, t]);
 
     const clearFile = () => {
         setFile(null);
@@ -115,9 +115,9 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
             console.error("[OFFLINE MODEL] Installation failed:", err);
             const isChunkError = /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(err?.message || "");
             if (isChunkError) {
-                showError("A new version of AgriGrow was deployed. Please refresh the page to apply the update.");
+                showError(t("homeUi.updatePage"));
             } else {
-                showError(`Offline detector download failed: ${err.message}`);
+                showError(t("homeUi.downloadFailed"));
             }
         } finally {
             setOfflineDownloadProgress(null);
@@ -190,7 +190,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         return;
                     }
 
-                    showError(data.error || data.message || "Prediction failed");
+                    showError(data.error || data.message || t("homeUi.predictionFailed"));
                     return;
                 }
 
@@ -210,7 +210,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
     };
     const handleOfflinePredict = async () => {
         if (offlineReadiness !== "ready" && !isOnline) {
-            showError("Offline detector is not installed. Connect to the internet to download it.");
+            showError(t("homeUi.installFirst"));
             return;
         }
 
@@ -243,7 +243,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 console.log(`🧠 [BROWSER FALLBACK] Step 2 done (${((performance.now() - t0) / 1000).toFixed(2)}s). loadedModel=${!!loadedModel}, isModelLoaded=${isModelLoaded()}`);
                 if (!loadedModel || !isModelLoaded()) {
                     console.error("❌ [BROWSER FALLBACK] Model load returned falsy or isModelLoaded still false. Aborting.");
-                    showError("Browser disease model could not initialize. Please refresh to load the latest update.");
+                    showError(t("homeUi.modelFailed"));
                     return;
                 }
             } else {
@@ -281,9 +281,9 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
             console.error("❌ [BROWSER FALLBACK] Stack:", err.stack);
             const isChunkError = /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(err?.message || "");
             if (isChunkError) {
-                showError("A new version of AgriGrow was deployed. Please refresh the page to apply the update.");
+                showError(t("homeUi.updatePage"));
             } else {
-                showError("Offline prediction failed: " + err.message);
+                showError(t("homeUi.offlinePredictionFailed"));
             }
         }
     };
@@ -304,7 +304,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
             <section className="hero-section">
                 <div className="hero-content">
                     <h2 className="hero-title">{t("dashboard.sub")}</h2>
-                    <p className="hero-subtitle">Upload a photo of a leaf to instantly identify diseases, get treatment recommendations, and manage your farm with precision.</p>
+                    <p className="hero-subtitle">{t("homeUi.subtitle")}</p>
                     <div className="hero-buttons">
                         <button className="btn-primary" onClick={() => document.getElementById('detector-widget').scrollIntoView({ behavior: 'smooth' })}>
                             {t("nav.detector")}
@@ -327,7 +327,11 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 {isOnline && (
                     <div className="model-status" style={{ margin: "0 auto 20px", display: "flex", justifyContent: "center", alignItems: "center", gap: "8px" }}>
                         <span className="pulse" style={{ backgroundColor: modelReady ? '#4caf50' : '#ff9800', width: '10px', height: '10px', borderRadius: '50%', display: 'inline-block' }} /> 
-                        {loadingStatus || "AI Detection Ready"}
+                        {loadingStatus === "Online detection available"
+                            ? t("homeUi.onlineAvailable")
+                            : loadingStatus === "AI Detection Ready (Browser Engine)"
+                                ? t("homeUi.browserReady")
+                                : t("homeUi.ready")}
                     </div>
                 )}
 
@@ -342,22 +346,19 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         </div>
                         <div className="offline-download-copy">
                             <div className="offline-download-eyebrow">
-                                <span>One-time setup</span>
+                                <span>{t("homeUi.setup")}</span>
                                 <span className="offline-download-size">≈ 10 MB</span>
                             </div>
-                            <h3>Take the crop doctor offline</h3>
-                            <p>
-                                Saved privately in this browser so disease detection opens
-                                automatically—even without internet.
-                            </p>
+                            <h3>{t("homeUi.offlineTitle")}</h3>
+                            <p>{t("homeUi.offlineDescription")}</p>
                             <div className="offline-download-benefits">
-                                <span>✓ Works offline</span>
-                                <span>✓ No repeated downloads</span>
+                                <span>✓ {t("homeUi.worksOffline")}</span>
+                                <span>✓ {t("homeUi.noRepeat")}</span>
                             </div>
                             {offlineDownloadProgress !== null && (
                                 <div className="offline-progress">
                                     <div className="offline-progress-label">
-                                        <span>Downloading offline detector…</span>
+                                        <span>{t("homeUi.downloading")}</span>
                                         <strong>{offlineDownloadProgress}%</strong>
                                     </div>
                                     <div className="offline-progress-track">
@@ -378,7 +379,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                                 {offlineDownloadProgress !== null ? (
                                     <>
                                         <span className="spinner" />
-                                        Saving…
+                                        {t("homeUi.saving")}
                                     </>
                                 ) : (
                                     <>
@@ -387,11 +388,11 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                                             <path d="m8 10 4 4 4-4" />
                                             <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" />
                                         </svg>
-                                        Save for offline
+                                        {t("homeUi.saveOffline")}
                                     </>
                                 )}
                             </button>
-                            <small>Stored on this device</small>
+                            <small>{t("homeUi.stored")}</small>
                         </div>
                     </section>
                 )}
@@ -400,8 +401,8 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                     <div className="offline-ready-note">
                         <span className="offline-ready-check">✓</span>
                         <span>
-                            <strong>Offline detector ready</strong>
-                            <small>Available without internet on this device</small>
+                            <strong>{t("homeUi.offlineReady")}</strong>
+                            <small>{t("homeUi.availableOffline")}</small>
                         </span>
                     </div>
                 )}
@@ -409,8 +410,8 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                 {/* Detector */}
                 <section className={`card glass-panel detector-upload-card${detectorLocked ? " is-locked" : ""}`} style={{ maxWidth: "600px", margin: "0 auto 30px" }} aria-disabled={detectorLocked}>
                     <div className="card-header text-center mb-4">
-                        <h3 className="section-title">Plant Disease Detector</h3>
-                        <p className="text-dim">Drag &amp; drop a leaf image for instant AI analysis.</p>
+                        <h3 className="section-title">{t("homeUi.detector")}</h3>
+                        <p className="text-dim">{t("homeUi.detectorHint")}</p>
                     </div>
                     <div
                         className={`dropzone${dragOver ? " drag-over" : ""}`}
@@ -422,12 +423,12 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         tabIndex={detectorLocked ? -1 : 0}
                         aria-disabled={detectorLocked}
                         onKeyDown={(e) => !detectorLocked && (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
-                        aria-label="Upload a leaf image"
+                        aria-label={t("homeUi.upload")}
                     >
                         {preview ? (
                             <div className="preview-wrap">
-                                <img src={preview} alt="Leaf preview" className="preview-img" />
-                                <button className="remove-btn" title="Remove" disabled={detectorLocked} onClick={(e) => { e.stopPropagation(); clearFile(); }}>×</button>
+                                <img src={preview} alt={t("homeUi.leafPreview")} className="preview-img" />
+                                <button className="remove-btn" title={t("homeUi.remove")} disabled={detectorLocked} onClick={(e) => { e.stopPropagation(); clearFile(); }}>×</button>
                             </div>
                         ) : (
                             <div className="dropzone-inner">
@@ -436,8 +437,8 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                                     <polyline points="17 8 12 3 7 8" />
                                     <line x1="12" y1="3" x2="12" y2="15" />
                                 </svg>
-                                <p className="dz-text">Drag & drop a leaf image here</p>
-                                <p className="dz-sub">or click to browse · JPG, PNG up to 10 MB</p>
+                                <p className="dz-text">{t("homeUi.drop")}</p>
+                                <p className="dz-sub">{t("homeUi.browse")}</p>
                             </div>
                         )}
                         <input
@@ -458,22 +459,22 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         {loading ? (
                             <>
                                 <span className="spinner" />
-                                Analysing…
+                                {t("homeUi.analysing")}
                             </>
                         ) : !file ? (
-                            "📸 Select Image to Analyse"
+                            <>📸 {t("homeUi.select")}</>
                         ) : (
-                            "🔬 Analyse Leaf"
+                            <>🔬 {t("homeUi.analyse")}</>
                         )}
                     </button>
                     {detectorLocked && (
-                        <div className="detector-lock-overlay" role="status" aria-label="Locked plant disease detector" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+                        <div className="detector-lock-overlay" role="status" aria-label={t("homeUi.locked")} onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
                             <span className="detector-lock-icon" aria-hidden="true">🔒</span>
                             <div className="detector-lock-copy">
-                                <strong>{offlineReadiness === "checking" ? "Checking saved detector…" : "Offline detector unavailable"}</strong>
+                                <strong>{offlineReadiness === "checking" ? t("homeUi.checking") : t("homeUi.unavailable")}</strong>
                                 <span>{offlineReadiness === "checking"
-                                    ? "Checking the saved model before enabling analysis."
-                                    : "Turn on mobile data or Wi-Fi for online detection. While online, select Save for offline to download the model."}</span>
+                                    ? t("homeUi.checkingHint")
+                                    : t("homeUi.unavailableHint")}</span>
                             </div>
                         </div>
                     )}
@@ -484,7 +485,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                     <section className="card result-card glass-panel" ref={resultRef} style={{ maxWidth: "700px", margin: "0 auto 30px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                             <span className={`badge ${(result.is_healthy ?? result.isHealthy) ? "badge-ok" : "badge-warn"}`}>
-                                {(result.is_healthy ?? result.isHealthy) ? "✅ Healthy" : "⚠️ Disease Detected"}
+                                {(result.is_healthy ?? result.isHealthy) ? `✅ ${t("homeUi.healthy")}` : `⚠️ ${t("homeUi.disease")}`}
                             </span>
                             {result._id && <BookmarkButton type="advisory" itemId={result._id} />}
                         </div>
@@ -494,7 +495,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         {/* Confidence */}
                         <div className="conf-block">
                             <div className="conf-header">
-                                <span>Confidence</span>
+                                <span>{t("homeUi.confidence")}</span>
                                 <span className="conf-val">{result.confidence.toFixed(1)}%</span>
                             </div>
                             <div className="conf-track">
@@ -505,11 +506,11 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         {/* Info */}
                         <div className="info-grid">
                             <div className="info-box">
-                                <h3>🔬 Description</h3>
+                                <h3>🔬 {t("homeUi.description")}</h3>
                                 <p>{result.description || "—"}</p>
                             </div>
                             <div className="info-box">
-                                <h3>💊 Recommendation</h3>
+                                <h3>💊 {t("homeUi.recommendation")}</h3>
                                 <p>{result.recommendation || "—"}</p>
                             </div>
                         </div>
@@ -517,7 +518,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         {/* AI Advisory (Gemini) */}
                         {(result.aiAdvisory || result.ai_advisory) && (
                             <div className="info-box ai-advisory glass-panel-inner">
-                                <h3>🤖 AI treatment &amp; prevention guide</h3>
+                                <h3>🤖 {t("homeUi.aiGuide")}</h3>
                                 <div className="advisory-text" style={{ whiteSpace: "pre-wrap" }}>
                                     {(result.aiAdvisory || result.ai_advisory)}
                                 </div>
@@ -526,7 +527,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
 
                         {/* Top predictions */}
                         <div className="top-preds">
-                            <h3>Top Predictions</h3>
+                            <h3>{t("homeUi.predictions")}</h3>
                             <ul>
                                 {(result.top_predictions ?? result.topPredictions)?.map((p, i) => (
                                     <li key={i}>
@@ -541,7 +542,7 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                         </div>
 
                         <button className="btn-secondary" onClick={clearFile} style={{ width: "100%", marginTop: "16px" }}>
-                            🔄 Try Another Image
+                            🔄 {t("homeUi.tryAnother")}
                         </button>
                     </section>
                 )}
@@ -550,27 +551,27 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
             {/* Features Section */}
             <section className="features-section">
                 <div className="container">
-                    <h2 className="section-title text-center">Powerful Features for Precision Agriculture</h2>
+                    <h2 className="section-title text-center">{t("homeUi.features")}</h2>
                     <div className="features-grid">
                         <div className="feature-card glass-panel">
                             <div className="feature-icon">🔬</div>
-                            <h3>AI Disease Detection</h3>
-                            <p>Instantly diagnose crop diseases with high accuracy using our trained machine learning models.</p>
+                            <h3>{t("homeUi.featureDetection")}</h3>
+                            <p>{t("homeUi.featureDetectionText")}</p>
                         </div>
                         <div className="feature-card glass-panel">
                             <div className="feature-icon">🤖</div>
-                            <h3>Gemini AI Advisory</h3>
-                            <p>Get personalized treatment plans, prevention guides, and cost estimates powered by advanced AI.</p>
+                            <h3>{t("homeUi.featureAdvisory")}</h3>
+                            <p>{t("homeUi.featureAdvisoryText")}</p>
                         </div>
                         <div className="feature-card glass-panel">
                             <div className="feature-icon">📡</div>
-                            <h3>Offline Support</h3>
-                            <p>Analyze leaves even without an internet connection using our optimized in-browser AI model.</p>
+                            <h3>{t("homeUi.featureOffline")}</h3>
+                            <p>{t("homeUi.featureOfflineText")}</p>
                         </div>
                         <div className="feature-card glass-panel">
                             <div className="feature-icon">🗺️</div>
-                            <h3>Precision Dashboard</h3>
-                            <p>Map your fields, calculate acreage, and monitor hyper-local weather to manage your farm efficiently.</p>
+                            <h3>{t("homeUi.featureDashboard")}</h3>
+                            <p>{t("homeUi.featureDashboardText")}</p>
                         </div>
                     </div>
                 </div>
