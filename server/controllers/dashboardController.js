@@ -8,7 +8,7 @@
 //   GET    /api/dashboard/fields/:id      — Get single field details
 //   DELETE /api/dashboard/fields/:id      — Delete a field
 //   GET    /api/dashboard/weather         — Fetch weather for coordinates
-//   POST   /api/dashboard/analyze         — AI crop analysis (weather + season + area)
+//   POST   /api/dashboard/analyze/crops   — AI crop advice from farmer inputs
 //   POST   /api/dashboard/scan            — Upload image for disease scan within a field
 //
 // ============================================================
@@ -27,42 +27,9 @@ const {
     getMockWeather,
     detectSeason,
     buildCropsPrompt,
-    buildDiseasePrompt,
-    buildPlanningPrompt,
 } = require("../services/dashboardService");
 
 const { callGemini } = require("../services/geminiService");
-
-// Fallback response generator if Gemini API is down
-const getFallbackAnalysis = (weather, seasonInfo, areaAcres) => {
-    return `## 🌾 Best Crops to Grow Right Now (Fallback)
-
-*Note: Due to extremely high demand on Google's AI servers, this is a standard advisory based on your current conditions rather than a generated AI response.*
-
-**Current Environment**:
-- Temperature: ${weather?.temperature}°C
-- Humidity: ${weather?.humidity}%
-- Season: ${seasonInfo?.seasonName}
-
-Based on these conditions, standard recommendations for a ${parseFloat(areaAcres).toFixed(1)} acre farm in this season include:
-- **Wheat / Barley** (if Rabi season) - Good for cooler temperatures.
-- **Rice / Cotton** (if Kharif season) - Needs higher humidity and water.
-- **Vegetables** (if Zaid season) - Fast growing crops like melon and cucumber.
-
-## 🛡️ Disease Prevention for Current Conditions
-With ${weather?.humidity}% humidity and ${weather?.temperature}°C:
-- **Fungal Diseases**: High humidity often leads to fungus. Ensure proper spacing between plants.
-- **Preventive Measure**: Avoid overhead watering. Consider applying organic neem oil.
-- **Pests**: Monitor for aphids and whiteflies during warm spells.
-
-## 🌤️ Weather-Based Farming Tips
-- **Irrigation**: Water during the early morning to minimize evaporation.
-- **Fieldwork**: Avoid spraying chemicals during high wind speeds (${weather?.windSpeed} m/s).
-
-## 📊 Season Planning Summary
-- Continue to monitor local agricultural updates for the ${seasonInfo?.seasonName} season.
-- Expected investment depends heavily on local market rates for seeds and fertilizers.`;
-};
 
 // ============================================================
 // POST /api/dashboard/fields — Save a new field
@@ -275,156 +242,31 @@ const getWeather = asyncHandler(async (req, res) => {
 // POST /api/dashboard/analyze/crops
 // ============================================================
 const analyzeCrops = asyncHandler(async (req, res) => {
-    const { lat, lng, areaAcres, locationName } = req.body;
-    if (!lat || !lng) throw new AppError("Latitude and longitude are required", 400);
+    const { areaAcres, locationName, soilType, waterAccess, plantingSeason, cropGroup, goal, language = "en" } = req.body;
+    const area = Number(areaAcres);
+    if (!Number.isFinite(area) || area <= 0 || area > 100000) throw new AppError("Enter a valid field area in acres", 400);
+    if (typeof locationName !== "string" || !locationName.trim() || locationName.length > 120) throw new AppError("Enter the farm location", 400);
+    const choices = { soilType, waterAccess, plantingSeason, cropGroup, goal, language };
+    const allowed = {
+        soilType: ["loam", "clay", "sandy", "silt", "unknown"],
+        waterAccess: ["canal", "tube-well", "rainfed", "limited"],
+        plantingSeason: ["rabi", "kharif", "zaid"],
+        cropGroup: ["grains", "vegetables", "pulses", "oilseeds", "any"],
+        goal: ["low-water", "income", "food", "soil-health"],
+        language: ["en", "ur", "pa"]
+    };
+    if (Object.entries(allowed).some(([key, values]) => !values.includes(choices[key]))) throw new AppError("Complete all crop planning choices", 400);
 
-    let weather;
+    const prompt = buildCropsPrompt(null, { seasonName: plantingSeason }, area, locationName.trim(), choices);
+
     try {
-        weather = await fetchWeather(parseFloat(lat), parseFloat(lng));
-    } catch (err) {
-        logger.warn(`Weather fetch failed in analyzeCrops: ${err.message}`);
-        weather = getMockWeather();
-    }
-    const seasonInfo = detectSeason();
-
-    const prompt = buildCropsPrompt(weather, seasonInfo, parseFloat(areaAcres) || 1, locationName);
-
-    let aiResult;
-    try {
-        aiResult = await callGemini(prompt, { temperature: 0.5, maxTokens: 8192 });
+        const aiResult = await callGemini(prompt, { temperature: 0.5, maxTokens: 2300 });
+        if (!aiResult?.text?.trim() || ["MAX_TOKENS", "length"].includes(aiResult.finishReason)) throw new Error("Incomplete AI response");
+        res.json({ success: true, data: { recommendation: { fullResponse: aiResult.text }, source: "ai" } });
     } catch (err) {
         logger.error(`Gemini crops error: ${err.message}`);
-        aiResult = {
-            text: `## 🌾 Best Crops to Grow Right Now
-
-*   **Wheat (Gandum)**
-    *   **Suitability:** Well-adapted to current temperatures (${weather?.temperature || 24}°C) and ${seasonInfo?.seasonName || "Rabi Season"}. Excellent drought tolerance and high caloric productivity.
-    *   **Expected Yield:** 38–48 mounds per acre.
-    *   **Water Requirements:** 3–4 timely irrigations during vegetative, tillering, and flowering stages.
-    *   **Duration:** 120–135 days to harvest.
-    *   **Market Insight:** High baseline demand across national markets with government minimum support pricing.
-
-*   **Barley (Jau)**
-    *   **Suitability:** Highly drought-resistant, thrives in lower-fertility soils and cooler periods.
-    *   **Expected Yield:** 25–32 mounds per acre.
-    *   **Water Requirements:** Minimal (2 light irrigations).
-    *   **Duration:** 100–115 days.
-    *   **Market Insight:** Growing demand for animal fodder and dietary grain products.
-
-*   **Mustard / Canola (Sarson / Raya)**
-    *   **Suitability:** Thrives in moderate humidity (${weather?.humidity || 50}%) and cool night temperatures.
-    *   **Expected Yield:** 18–24 mounds per acre.
-    *   **Water Requirements:** 2–3 irrigations with low water demand.
-    *   **Duration:** 105–125 days.
-    *   **Market Insight:** Outstanding profit margin with high domestic demand for edible cooking oil.
-
-*   **Chickpeas / Gram (Chana)**
-    *   **Suitability:** Deep-rooting nitrogen fixer ideal for sandy loam soils and moisture-constrained land.
-    *   **Expected Yield:** 15–20 mounds per acre.
-    *   **Water Requirements:** 1–2 irrigations (often rainfed).
-    *   **Duration:** 110–130 days.
-    *   **Market Insight:** Premium pulse rates in regional grain mandis.`,
-            tokensUsed: { prompt: 0, response: 0, total: 0 }
-        };
+        throw new AppError("Crop AI is unavailable. Please try again later.", 503);
     }
-
-    res.json({ success: true, data: { recommendation: { fullResponse: aiResult.text } } });
-});
-
-// ============================================================
-// POST /api/dashboard/analyze/diseases
-// ============================================================
-const analyzeDiseases = asyncHandler(async (req, res) => {
-    const { lat, lng, areaAcres, locationName, previousCrops } = req.body;
-    if (!lat || !lng) throw new AppError("Latitude and longitude are required", 400);
-
-    let weather;
-    try {
-        weather = await fetchWeather(parseFloat(lat), parseFloat(lng));
-    } catch (err) {
-        logger.warn(`Weather fetch failed in analyzeDiseases: ${err.message}`);
-        weather = getMockWeather();
-    }
-    const seasonInfo = detectSeason();
-
-    const prompt = buildDiseasePrompt(weather, seasonInfo, previousCrops, locationName);
-
-    let aiResult;
-    try {
-        aiResult = await callGemini(prompt, { temperature: 0.5, maxTokens: 8192 });
-    } catch (err) {
-        logger.error(`Gemini diseases error: ${err.message}`);
-        aiResult = {
-            text: `## 🛡️ Disease Prevention for Current Conditions
-
-With current humidity (${weather?.humidity || 50}%) and temperature (${weather?.temperature || 24}°C):
-
-*   **Powdery Mildew & Rust Pathogens**
-    *   **Cause:** Fungal spores multiplying under mild temperatures and moisture.
-    *   **Early Symptoms:** White powder patches or rust pustules on leaf surfaces.
-    *   **Preventive Measures:** Ensure 15–20cm row spacing for air ventilation; apply prophylactic sulfur dusting or neem oil spray.
-    *   **Treatment Cost:** ~800–1,200 PKR / acre.
-
-*   **Aphids & Sucking Pests**
-    *   **Cause:** Mild weather favors rapid aphid colonization on tender shoots.
-    *   **Early Symptoms:** Leaf curling, sticky honeydew on stems, stunted growth.
-    *   **Preventive Measures:** Yellow sticky traps along field perimeter; spray Imidacloprid (0.5ml/L) only if threshold exceeds 5 aphids/leaf.
-    *   **Treatment Cost:** ~950 PKR / acre.
-
-*   **Root Rot & Damping Off**
-    *   **Cause:** Soil-borne pathogens in poorly drained patches.
-    *   **Early Symptoms:** Yellowing lower foliage, weak root anchor.
-    *   **Preventive Measures:** Avoid over-irrigation; treat seed with Trichoderma viride or Carboxin before sowing.
-    *   **Treatment Cost:** ~600 PKR / acre.`,
-            tokensUsed: { prompt: 0, response: 0, total: 0 }
-        };
-    }
-
-    res.json({ success: true, data: { recommendation: { fullResponse: aiResult.text } } });
-});
-
-// ============================================================
-// POST /api/dashboard/analyze/tips
-// ============================================================
-const analyzeTips = asyncHandler(async (req, res) => {
-    const { lat, lng, areaAcres, locationName, previousCrops, previousDiseases } = req.body;
-    if (!lat || !lng) throw new AppError("Latitude and longitude are required", 400);
-
-    let weather;
-    try {
-        weather = await fetchWeather(parseFloat(lat), parseFloat(lng));
-    } catch (err) {
-        logger.warn(`Weather fetch failed in analyzeTips: ${err.message}`);
-        weather = getMockWeather();
-    }
-    const seasonInfo = detectSeason();
-
-    // Pass previousCrops + previousDiseases as the cropsContext for the planning prompt
-    const cropsContext = `Crops:\n${previousCrops}\n\nDiseases:\n${previousDiseases}`;
-    const prompt = buildPlanningPrompt(weather, seasonInfo, parseFloat(areaAcres) || 1, cropsContext, locationName);
-
-    let aiResult;
-    try {
-        aiResult = await callGemini(prompt, { temperature: 0.5, maxTokens: 8192 });
-    } catch (err) {
-        logger.error(`Gemini tips error: ${err.message}`);
-        aiResult = {
-            text: `## 🌤️ Weather-Based Farming Tips
-
-*   **Irrigation Timing:** Apply irrigation in early morning (6:00 AM – 9:00 AM) or late afternoon to minimize evaporation given current conditions.
-*   **Fieldwork Window:** Ideal field operations during daylight; check wind speed before precision spraying.
-*   **Soil Management:** Apply straw mulching around field borders to conserve soil moisture and suppress weed emergence.
-
-## 📊 Season Planning Summary (${Number(areaAcres || 1).toFixed(1)} Acres)
-
-*   **Key Timeline:** Sowing completion recommended within the next 14 days for optimal tillering.
-*   **Crop Rotation:** Follow Rabi cereals with summer legumes or green manure to replenish soil nitrogen.
-*   **Estimated Input Cost:** ~35,000–45,000 PKR per acre including certified seed, DAP/urea fertilizer, and land prep.`,
-            tokensUsed: { prompt: 0, response: 0, total: 0 }
-        };
-    }
-
-    res.json({ success: true, data: { recommendation: { fullResponse: aiResult.text } } });
 });
 
 // ============================================================
@@ -547,7 +389,5 @@ module.exports = {
     deleteField,
     getWeather,
     analyzeCrops,
-    analyzeDiseases,
-    analyzeTips,
     scanDisease,
 };

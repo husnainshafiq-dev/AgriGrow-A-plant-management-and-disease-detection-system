@@ -37,6 +37,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useAuth } from "./context/AuthContext";
 import { useLanguage } from "./context/LanguageContext";
+import DiseaseGuidance from "./components/DiseaseGuidance";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./Dashboard.css";
@@ -228,87 +229,11 @@ async function fetchClientOpenMeteoWeather(lat, lng, locationLabel = "") {
     return null;
 }
 
-const getClientFallbackCrops = (weather, seasonInfo, area) => ({
-    recommendation: {
-        fullResponse: `## 🌾 Best Crops to Grow Right Now
-
-*   **Wheat (Gandum)**
-    *   **Suitability:** Well-adapted to current temperatures (${weather?.temperature || 24}°C) and ${seasonInfo?.seasonName || "Rabi Season"}. Excellent drought tolerance and high caloric productivity.
-    *   **Expected Yield:** 38–48 mounds per acre.
-    *   **Water Requirements:** 3–4 timely irrigations during vegetative, tillering, and flowering stages.
-    *   **Duration:** 120–135 days to harvest.
-    *   **Market Insight:** High baseline demand across national markets with government minimum support pricing.
-
-*   **Barley (Jau)**
-    *   **Suitability:** Highly drought-resistant, thrives in low-fertility soils and cool periods.
-    *   **Expected Yield:** 25–32 mounds per acre.
-    *   **Water Requirements:** Minimal (2 light irrigations).
-    *   **Duration:** 100–115 days.
-    *   **Market Insight:** Growing demand for animal fodder and dietary grain products.
-
-*   **Mustard / Canola (Sarson / Raya)**
-    *   **Suitability:** Thrives in moderate humidity (${weather?.humidity || 50}%) and cool night temperatures.
-    *   **Expected Yield:** 18–24 mounds per acre.
-    *   **Water Requirements:** 2–3 irrigations with low water demand.
-    *   **Duration:** 105–125 days.
-    *   **Market Insight:** Outstanding profit margin with high demand for edible domestic oil production.
-
-*   **Chickpeas / Gram (Chana)**
-    *   **Suitability:** Deep-rooting nitrogen fixer ideal for sandy loam soils and moisture-constrained land.
-    *   **Expected Yield:** 15–20 mounds per acre.
-    *   **Water Requirements:** 1–2 irrigations (often rainfed).
-    *   **Duration:** 110–130 days.
-    *   **Market Insight:** Premium pulse rates in regional grain mandis.`
-    }
-});
-
-const getClientFallbackDiseases = (weather, seasonInfo) => ({
-    recommendation: {
-        fullResponse: `## 🛡️ Disease Prevention for Current Conditions
-
-With current humidity (${weather?.humidity || 50}%) and temperature (${weather?.temperature || 24}°C):
-
-*   **Powdery Mildew & Rust Pathogens**
-    *   **Cause:** Fungal spores multiplying under mild temperatures and fluctuating day/night moisture.
-    *   **Early Symptoms:** White powder patches or orange/yellow rust pustules on leaf surfaces.
-    *   **Preventive Measures:** Ensure 15–20cm row spacing for ventilation; apply prophylactic sulfur dusting or neem oil spray.
-    *   **Treatment Cost:** ~800–1,200 PKR / acre.
-
-*   **Aphids & Sucking Pests**
-    *   **Cause:** Temperature swings favor rapid aphid colonisation on tender shoots.
-    *   **Early Symptoms:** Leaf curling, sticky honeydew on stems, stunted growth.
-    *   **Preventive Measures:** Yellow sticky traps along field perimeter; spray Imidacloprid (0.5ml/L) only if threshold exceeds 5 aphids/leaf.
-    *   **Treatment Cost:** ~950 PKR / acre.
-
-*   **Root Rot & Damping Off**
-    *   **Cause:** Soil-borne pathogens in poorly drained patches.
-    *   **Early Symptoms:** Yellowing lower foliage, weak root anchor.
-    *   **Preventive Measures:** Avoid over-irrigation; treat seed with Trichoderma viride or Carboxin before sowing.
-    *   **Treatment Cost:** ~600 PKR / acre.`
-    }
-});
-
-const getClientFallbackTips = (weather, seasonInfo, area) => ({
-    recommendation: {
-        fullResponse: `## 🌤️ Weather-Based Farming Tips
-
-*   **Irrigation Timing:** Apply irrigation in the early morning (6:00 AM – 9:00 AM) or late afternoon to minimize evaporation losses given current conditions.
-*   **Fieldwork Window:** Ideal field operations between 8:00 AM and 4:00 PM; current wind speed (${weather?.windSpeed || 4} km/h) is suitable for precision spraying.
-*   **Soil Management:** Apply straw mulching around field borders to conserve soil moisture and suppress weed emergence.
-
-## 📊 Season Planning Summary (${Number(area || 1).toFixed(1)} Acres)
-
-*   **Key Timeline:** Sowing completion recommended within the next 14 days for optimal tillering.
-*   **Rotation Strategy:** Follow Rabi crops with short-duration green manure (Dhaincha/Sesbania) or Zaid pulses before Kharif planting.
-*   **Estimated Production Investment:** ~35,000–45,000 PKR per acre covering certified seed, basal fertilizer, and fuel costs.`
-    }
-});
-
 /* ================================================================
    MAIN DASHBOARD COMPONENT
    ================================================================ */
-export default function Dashboard({ onBack }) {
-    const { t } = useLanguage();
+export default function Dashboard({ onBack, isOnline }) {
+    const { t, language } = useLanguage();
     const { authHeaders } = useAuth();
     /* ── Map State ──────────────────────────────────────────── */
     const [mapReady, setMapReady] = useState(false);
@@ -341,13 +266,15 @@ export default function Dashboard({ onBack }) {
     const [weatherLoading, setWeatherLoading] = useState(false);
 
     /* ── AI Analysis State ──────────────────────────────────── */
-    const [aiSubTab, setAiSubTab] = useState("crops");
     const [aiCrops, setAiCrops] = useState(null);
     const [loadingCrops, setLoadingCrops] = useState(false);
-    const [aiDiseases, setAiDiseases] = useState(null);
-    const [loadingDiseases, setLoadingDiseases] = useState(false);
-    const [aiTips, setAiTips] = useState(null);
-    const [loadingTips, setLoadingTips] = useState(false);
+    const [cropAdviceError, setCropAdviceError] = useState("");
+    const [cropForm, setCropForm] = useState({ locationName: "", areaAcres: "", soilType: "", waterAccess: "", plantingSeason: "", cropGroup: "", goal: "" });
+    const updateCropForm = (field, value) => {
+        setCropForm((current) => ({ ...current, [field]: value }));
+        setAiCrops(null);
+        setCropAdviceError("");
+    };
 
     /* ── Disease Scanner State ──────────────────────────────── */
     const [scanFile, setScanFile] = useState(null);
@@ -1284,112 +1211,34 @@ export default function Dashboard({ onBack }) {
     };
 
     /* ── Run AI Analysis ───────────────────────────────────── */
-    const runTabAnalysis = async (tabType) => {
-        // Resolve coordinates from drawn polygon, active saved field, or selected map land
-        const centroid = drawingPoints.length >= 3
-            ? calcCentroid(drawingPoints)
-            : (Array.isArray(activeField?.centroid?.coordinates) && activeField.centroid.coordinates.length >= 2
-                ? { lat: Number(activeField.centroid.coordinates[1]), lng: Number(activeField.centroid.coordinates[0]) }
-                : (activeField?.centroid?.lat != null && activeField?.centroid?.lng != null
-                    ? { lat: Number(activeField.centroid.lat), lng: Number(activeField.centroid.lng) }
-                    : (activeField?.lat != null && activeField?.lng != null
-                        ? { lat: Number(activeField.lat), lng: Number(activeField.lng) }
-                        : (activeField?.boundary?.coordinates?.[0]?.[0]
-                            ? { lat: Number(activeField.boundary.coordinates[0][0][1]), lng: Number(activeField.boundary.coordinates[0][0][0]) }
-                            : (selectedLand?.lat != null && selectedLand?.lng != null
-                                ? { lat: Number(selectedLand.lat), lng: Number(selectedLand.lng) }
-                                : null)))));
-
-        if (!centroid) {
-            showError("Draw or select a field first");
+    const runAnalysis = async () => {
+        if (!Object.values(cropForm).every((value) => String(value).trim()) || Number(cropForm.areaAcres) <= 0) {
+            setCropAdviceError(t("dashboardUi.cropRequired"));
+            setPanelTab("ai");
             return;
         }
-
-        setPanelTab("ai");
-        setAiSubTab(tabType);
-
-        const area = calculatedArea || activeField?.area?.value || 1;
         const payload = {
-            fieldId: activeField?._id || activeField?.id || null,
-            lat: centroid.lat,
-            lng: centroid.lng,
-            areaAcres: area,
-            locationName: weather?.locationName || activeField?.locationName || selectedLand?.locationName || "",
-            previousCrops: aiCrops?.recommendation?.fullResponse || "",
-            previousDiseases: aiDiseases?.recommendation?.fullResponse || "",
+            ...cropForm,
+            areaAcres: Number(cropForm.areaAcres),
+            language,
         };
-
+        setPanelTab("ai");
+        setAiCrops(null);
+        setCropAdviceError("");
+        setLoadingCrops(true);
         try {
-            if (tabType === 'crops') {
-                setLoadingCrops(true);
-                try {
-                    const res = await fetch(`${API_BASE}/analyze/crops`, {
-                        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    const text = data?.data?.recommendation?.fullResponse;
-                    if (data?.success && text && (!text.includes("AI servers are currently busy") || text.length > 250)) {
-                        setAiCrops(data.data);
-                    } else {
-                        setAiCrops(getClientFallbackCrops(weather, seasonInfo, area));
-                    }
-                } catch {
-                    setAiCrops(getClientFallbackCrops(weather, seasonInfo, area));
-                } finally {
-                    setLoadingCrops(false);
-                }
-            } else if (tabType === 'diseases') {
-                setLoadingDiseases(true);
-                try {
-                    const res = await fetch(`${API_BASE}/analyze/diseases`, {
-                        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    const text = data?.data?.recommendation?.fullResponse;
-                    if (data?.success && text && (!text.includes("AI servers are currently busy") || text.length > 250)) {
-                        setAiDiseases(data.data);
-                    } else {
-                        setAiDiseases(getClientFallbackDiseases(weather, seasonInfo));
-                    }
-                } catch {
-                    setAiDiseases(getClientFallbackDiseases(weather, seasonInfo));
-                } finally {
-                    setLoadingDiseases(false);
-                }
-            } else if (tabType === 'tips') {
-                setLoadingTips(true);
-                try {
-                    const res = await fetch(`${API_BASE}/analyze/tips`, {
-                        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    const text = data?.data?.recommendation?.fullResponse;
-                    if (data?.success && text && (!text.includes("AI servers are currently busy") || text.length > 250)) {
-                        setAiTips(data.data);
-                    } else {
-                        setAiTips(getClientFallbackTips(weather, seasonInfo, area));
-                    }
-                } catch {
-                    setAiTips(getClientFallbackTips(weather, seasonInfo, area));
-                } finally {
-                    setLoadingTips(false);
-                }
-            }
-        } catch {
-            if (tabType === 'crops') {
-                setAiCrops(getClientFallbackCrops(weather, seasonInfo, area));
-                setLoadingCrops(false);
-            } else if (tabType === 'diseases') {
-                setAiDiseases(getClientFallbackDiseases(weather, seasonInfo));
-                setLoadingDiseases(false);
-            } else if (tabType === 'tips') {
-                setAiTips(getClientFallbackTips(weather, seasonInfo, area));
-                setLoadingTips(false);
-            }
+            const res = await fetch(`${API_BASE}/analyze/crops`, {
+                method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok || data?.data?.source !== "ai" || !data?.data?.recommendation?.fullResponse?.trim()) throw new Error("AI response unavailable");
+            setAiCrops(data.data);
+        } catch (err) {
+            setCropAdviceError(t("dashboardUi.cropUnavailable"));
+        } finally {
+            setLoadingCrops(false);
         }
     };
-
-    const runAnalysis = () => runTabAnalysis('crops');
 
     /* ── Disease Scan ──────────────────────────────────────── */
     const handleScanFile = (f) => {
@@ -2275,13 +2124,8 @@ export default function Dashboard({ onBack }) {
                                         </div>
                                     )}
 
-                                    {/* Trigger AI analysis */}
-                                    <button className="dash-btn primary full-width" onClick={runAnalysis} disabled={loadingCrops}>
-                                        {loadingCrops ? (
-                                            <><span className="dash-spinner" /> {t("dashboardUi.analyzing")}</>
-                                        ) : (
-                                            `🤖 ${t("dashboardUi.recommendations")}`
-                                        )}
+                                    <button className="dash-btn primary full-width" onClick={() => setPanelTab("ai")}>
+                                        🤖 {t("dashboardUi.openCropPlanner")}
                                     </button>
                                 </>
                             )}
@@ -2305,58 +2149,42 @@ export default function Dashboard({ onBack }) {
                         <div className="dash-card-stack">
                             <div className="dash-card glass">
                                 <h3 className="dash-card-title" style={{ marginBottom: "12px" }}>🤖 {t("dashboardUi.aiAnalysis")}</h3>
-                                
+                                <p className="dash-card-desc">{t("dashboardUi.cropFormHint")}</p>
                                 <div className="ai-tab-content">
-                                    {/* Initial State */}
-                                    {!aiCrops && !loadingCrops && (
-                                        <div className="dash-empty-state">
-                                            <button className="dash-btn primary full-width" onClick={() => runTabAnalysis('crops')}>
-                                                {t("dashboardUi.generateCrops")}
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {/* Crops Section */}
+                                    <form className="dash-crop-form" onSubmit={(e) => { e.preventDefault(); runAnalysis(); }}>
+                                        <label>{t("dashboardUi.locationRequired")}
+                                            <input type="text" maxLength="120" required value={cropForm.locationName} onChange={(e) => updateCropForm("locationName", e.target.value)} placeholder={selectedLand?.locationName || t("dashboardUi.locationRequired")} />
+                                        </label>
+                                        <label>{t("dashboardUi.areaRequired")}
+                                            <input type="number" min="0.01" max="100000" step="any" required value={cropForm.areaAcres} onChange={(e) => updateCropForm("areaAcres", e.target.value)} placeholder="Acres" />
+                                        </label>
+                                        {[
+                                            ["soilType", "soilRequired", [["loam", "Loam"], ["clay", "Clay"], ["sandy", "Sandy"], ["silt", "Silt"], ["unknown", "Unknown"]]],
+                                            ["waterAccess", "waterRequired", [["canal", "Canal"], ["tube-well", "Tube well"], ["rainfed", "Rain fed"], ["limited", "Limited water"]]],
+                                            ["plantingSeason", "plantingRequired", [["rabi", "Rabi"], ["kharif", "Kharif"], ["zaid", "Zaid"]]],
+                                            ["cropGroup", "cropGroupRequired", [["grains", "Grains"], ["vegetables", "Vegetables"], ["pulses", "Pulses"], ["oilseeds", "Oilseeds"], ["any", "No preference"]]],
+                                            ["goal", "goalRequired", [["low-water", "Save water"], ["income", "Income"], ["food", "Food for home"], ["soil-health", "Soil health"]]],
+                                        ].map(([field, label, options]) => (
+                                            <label key={field}>{t(`dashboardUi.${label}`)}
+                                                <select required value={cropForm[field]} onChange={(e) => updateCropForm(field, e.target.value)}>
+                                                    <option value="">{t("dashboardUi.chooseOption")}</option>
+                                                    {options.map(([value, name]) => <option key={value} value={value}>{t(`dashboardUi.option_${value}`) || name}</option>)}
+                                                </select>
+                                            </label>
+                                        ))}
+                                        <button className="dash-btn primary full-width" type="submit" disabled={loadingCrops || !isOnline}>
+                                            {loadingCrops ? t("dashboardUi.analyzingCrops") : t("dashboardUi.generateCrops")}
+                                        </button>
+                                    </form>
+                                    {!isOnline && <p className="dash-crop-error">{t("dashboardUi.cropOnlineNeeded")}</p>}
+                                    {cropAdviceError && <p className="dash-crop-error" role="alert">{cropAdviceError}</p>}
                                     {loadingCrops && (
                                         <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.analyzingCrops")}</p></div>
                                     )}
                                     {aiCrops && (
                                         <div className="ai-text-content">
+                                            <p className="dash-ai-source">{t("dashboardUi.aiGenerated")}</p>
                                             {renderAIText(aiCrops.recommendation?.fullResponse)}
-                                            
-                                            {/* Transition to Diseases */}
-                                            {!aiDiseases && !loadingDiseases && (
-                                                <button className="dash-btn primary full-width" style={{ marginTop: '16px', marginBottom: '14px' }} onClick={() => runTabAnalysis('diseases')}>
-                                                    {t("dashboardUi.nextDiseases")} 🛡️
-                                                </button>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {/* Diseases Section */}
-                                    {loadingDiseases && (
-                                        <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.analyzingDiseases")}</p></div>
-                                    )}
-                                    {aiDiseases && (
-                                        <div className="ai-text-content" style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
-                                            {renderAIText(aiDiseases.recommendation?.fullResponse)}
-                                            
-                                            {/* Transition to Tips */}
-                                            {!aiTips && !loadingTips && (
-                                                <button className="dash-btn primary full-width" style={{ marginTop: '16px', marginBottom: '14px' }} onClick={() => runTabAnalysis('tips')}>
-                                                    {t("dashboardUi.nextTips")} 🌤️
-                                                </button>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {/* Tips Section */}
-                                    {loadingTips && (
-                                        <div className="dash-loading-state"><div className="dash-loader" /><p>{t("dashboardUi.generatingTips")}</p></div>
-                                    )}
-                                    {aiTips && (
-                                        <div className="ai-text-content" style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
-                                            {renderAIText(aiTips.recommendation?.fullResponse)}
                                         </div>
                                     )}
                                 </div>
@@ -2488,9 +2316,10 @@ export default function Dashboard({ onBack }) {
                                             {descText && (
                                                 <p className="scan-desc">{descText}</p>
                                             )}
-                                            {recText && (
+                                            {isHealthy && recText && (
                                                 <p className="scan-rec">{recText}</p>
                                             )}
+                                            <DiseaseGuidance key={String(diseaseName) + String(confVal)} result={scanResult} isOnline={isOnline} />
                                             {topPreds.length > 0 && (
                                                 <div className="top-preds" style={{ marginTop: "12px", borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "10px" }}>
                                                     <h4 style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--dash-text-muted)", marginBottom: "8px" }}>

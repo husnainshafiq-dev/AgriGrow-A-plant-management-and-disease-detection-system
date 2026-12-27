@@ -152,7 +152,7 @@ export default function App() {
                         path="/dashboard" 
                         element={
                             <ProtectedRoute>
-                                <Dashboard onBack={() => navigate("/")} />
+                                <Dashboard onBack={() => navigate("/")} isOnline={isOnline} />
                             </ProtectedRoute>
                         } 
                     />

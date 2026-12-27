@@ -2515,3 +2515,9 @@ body:has(.dashboard),
     margin: 0 !important;
     line-height: 1.3 !important;
 }
+
+.dash-crop-form { display: grid; gap: 12px; margin: 14px 0; }
+.dash-crop-form label { display: grid; gap: 5px; color: #cbd5e1; font-size: 12px; font-weight: 600; }
+.dash-crop-form input, .dash-crop-form select { width: 100%; min-height: 39px; box-sizing: border-box; padding: 8px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #f8fafc; }
+.dash-crop-error { color: #fca5a5; font-size: 13px; }
+.dash-ai-source { color: #6ee7b7; font-size: 12px; font-weight: 700; margin: 10px 0; }

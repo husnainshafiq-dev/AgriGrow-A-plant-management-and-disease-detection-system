@@ -10,9 +10,6 @@ jest.mock("../../services/geminiService", () => {
     const offline = () => Promise.reject(new Error("AI offline (mocked in QA suite)"));
     return { ...actual, callGemini: jest.fn(offline), getAdvisory: jest.fn(offline) };
 });
-jest.mock("../../services/questionAiService", () => ({
-    generateQuestionAnswer: jest.fn(() => Promise.reject(new Error("AI offline (mocked in QA suite)")))
-}));
 jest.mock("../../services/dashboardService", () => {
     const actual = jest.requireActual("../../services/dashboardService");
     return { ...actual, fetchWeather: jest.fn(() => Promise.reject(new Error("weather offline (mocked)"))) };
@@ -30,7 +27,7 @@ const User = require("../../models/User");
 const GeoField = require("../../models/GeoField");
 const CropCalendar = require("../../models/CropCalendar");
 const Question = require("../../models/Question");
-const questionAiService = require("../../services/questionAiService");
+const geminiService = require("../../services/geminiService");
 const { buildApp, connectMemoryDB, disconnectMemoryDB, tokenFor, bearer, SQUARE } = require("./testApp");
 
 jest.setTimeout(120000);
@@ -363,12 +360,14 @@ describe("Expert Q&A", () => {
         expect(res.status).toBe(400);
     });
 
-    test("TC-047 a failed AI request does not become a fake expert answer", async () => {
+    test("TC-047 a human question is posted without an AI request", async () => {
+        geminiService.callGemini.mockClear();
         const res = await request(app).post("/api/questions").set(bearer(farmerA))
             .send({ title: "Yellow leaves on wheat", body: "Leaves are turning yellow from the tip.", category: "disease" });
         expect(res.status).toBe(201);
-        expect(res.body.data.aiAnswer).toBe("");
-        expect(res.body.data.aiStatus).toBe("unavailable");
+        expect(res.body.data.aiAnswer).toBeUndefined();
+        expect(res.body.data.aiStatus).toBeUndefined();
+        expect(geminiService.callGemini).not.toHaveBeenCalled();
         expect(res.body.data.status).toBe("open");
         qId = res.body.data._id;
     });
@@ -385,23 +384,15 @@ describe("Expert Q&A", () => {
         expect(b.body.data.viewCount).toBe(a.body.data.viewCount + 1);
     });
 
-    test("legacy placeholder text is hidden and the author can retry for a real AI answer", async () => {
+    test("legacy AI text is hidden and the retry endpoint is removed", async () => {
         await Question.findByIdAndUpdate(qId, {
             aiAnswer: "Expert AI response is currently pending. An advisor will review your question shortly."
         });
         const before = await request(app).get(`/api/questions/${qId}`);
-        expect(before.body.data.aiAnswer).toBe("");
-        expect(before.body.data.aiStatus).toBe("unavailable");
-
-        const forbidden = await request(app).post(`/api/questions/${qId}/ai-answer`).set(bearer(farmerB));
-        expect(forbidden.status).toBe(403);
-
-        questionAiService.generateQuestionAnswer.mockResolvedValueOnce("Check irrigation and soil nitrogen before treating the wheat.");
-        const retried = await request(app).post(`/api/questions/${qId}/ai-answer`).set(bearer(farmerA));
-        expect(retried.status).toBe(200);
-        expect(retried.body.data.aiStatus).toBe("ready");
-        expect(retried.body.data.aiAnswer).toMatch(/soil nitrogen/);
-        expect((await Question.findById(qId)).aiAnswer).toMatch(/soil nitrogen/);
+        expect(before.body.data.aiAnswer).toBeUndefined();
+        expect(before.body.data.aiStatus).toBeUndefined();
+        const removed = await request(app).post(`/api/questions/${qId}/ai-answer`).set(bearer(farmerA));
+        expect(removed.status).toBe(404);
     });
 
     test("TC-050 posting an answer returns 201 and marks the question answered", async () => {
@@ -439,6 +430,34 @@ describe("Expert Q&A", () => {
     test("TC-055 an invalid question id returns 400, not 500", async () => {
         const res = await request(app).get("/api/questions/xyz");
         expect(res.status).toBe(400);
+    });
+});
+
+describe("Crop planner AI request", () => {
+    const choices = { lat: 31.52, lng: 74.35, areaAcres: 3, locationName: "Lahore", soilType: "loam", waterAccess: "canal", plantingSeason: "rabi", cropGroup: "pulses", goal: "low-water" };
+
+    test("requires farm context and returns only a real provider response as AI", async () => {
+        geminiService.callGemini.mockClear();
+        const invalid = await request(app).post("/api/dashboard/analyze/crops").send({ lat: 31.52, lng: 74.35 });
+        expect(invalid.status).toBe(400);
+        expect(geminiService.callGemini).not.toHaveBeenCalled();
+
+        geminiService.callGemini.mockResolvedValueOnce({ text: "Consider chickpeas after checking local soil moisture." });
+        const response = await request(app).post("/api/dashboard/analyze/crops").send(choices);
+        expect(response.status).toBe(200);
+        expect(response.body.data.source).toBe("ai");
+        expect(response.body.data.recommendation.fullResponse).toBe("Consider chickpeas after checking local soil moisture.");
+        expect(geminiService.callGemini.mock.calls[0][0]).toMatch(/pulses/);
+        expect(geminiService.callGemini.mock.calls[0][0]).toMatch(/low-water/);
+        expect(geminiService.callGemini.mock.calls[0][0]).toMatch(/Lahore/);
+
+        const unavailable = await request(app).post("/api/dashboard/analyze/crops").send(choices);
+        expect(unavailable.status).toBe(503);
+        expect(unavailable.body.data?.recommendation).toBeUndefined();
+
+        geminiService.callGemini.mockResolvedValueOnce({ text: "Partial suggestion", finishReason: "length" });
+        const partial = await request(app).post("/api/dashboard/analyze/crops").send(choices);
+        expect(partial.status).toBe(503);
     });
 });
 

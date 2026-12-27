@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext";
 import { saveOfflineScan, syncToServer } from "../offlineStorage";
 import BookmarkButton from "../components/BookmarkButton";
+import DiseaseGuidance from "../components/DiseaseGuidance";
 import { isOfflineModelMarkedInstalled } from "../offlineModelMeta";
 import "../offlineDownload.css";
 
@@ -509,21 +510,10 @@ export default function Home({ modelReady, loadingStatus, isOnline, onOfflineMod
                                 <h3>🔬 {t("homeUi.description")}</h3>
                                 <p>{result.description || "—"}</p>
                             </div>
-                            <div className="info-box">
-                                <h3>💊 {t("homeUi.recommendation")}</h3>
-                                <p>{result.recommendation || "—"}</p>
-                            </div>
+                            {(result.is_healthy ?? result.isHealthy) && <div className="info-box"><h3>💊 {t("homeUi.recommendation")}</h3><p>{result.recommendation || "—"}</p></div>}
                         </div>
 
-                        {/* AI Advisory (Gemini) */}
-                        {(result.aiAdvisory || result.ai_advisory) && (
-                            <div className="info-box ai-advisory glass-panel-inner">
-                                <h3>🤖 {t("homeUi.aiGuide")}</h3>
-                                <div className="advisory-text" style={{ whiteSpace: "pre-wrap" }}>
-                                    {(result.aiAdvisory || result.ai_advisory)}
-                                </div>
-                            </div>
-                        )}
+                        <DiseaseGuidance key={result.id || result.prediction} result={result} isOnline={isOnline} />
 
                         {/* Top predictions */}
                         <div className="top-preds">

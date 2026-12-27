@@ -29,8 +29,6 @@ const {
     deleteField,
     getWeather,
     analyzeCrops,
-    analyzeDiseases,
-    analyzeTips,
     scanDisease,
 } = require("../controllers/dashboardController");
 
@@ -102,8 +100,6 @@ router.get("/weather", getWeather);
 
 // AI Analysis (rate-limited — expensive Gemini calls)
 router.post("/analyze/crops", optionalAuth, analysisLimiter, analyzeCrops);
-router.post("/analyze/diseases", optionalAuth, analysisLimiter, analyzeDiseases);
-router.post("/analyze/tips", optionalAuth, analysisLimiter, analyzeTips);
 
 // Disease scan with image upload
 router.post(

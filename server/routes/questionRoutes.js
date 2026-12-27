@@ -1,5 +1,5 @@
 const express = require("express");
-const { getQuestions, createQuestion, getMyQuestions, getQuestion, retryAiAnswer, postAnswer, acceptAnswer, upvoteQuestion, upvoteAnswer } = require("../controllers/questionController");
+const { getQuestions, createQuestion, getMyQuestions, getQuestion, postAnswer, acceptAnswer, upvoteQuestion, upvoteAnswer } = require("../controllers/questionController");
 const { protect } = require("../middleware/auth");
 
 const router = express.Router();
@@ -13,8 +13,6 @@ router.route("/my")
 
 router.route("/:id")
     .get(getQuestion);
-
-router.post("/:id/ai-answer", protect, retryAiAnswer);
 
 router.route("/:id/answers")
     .post(protect, postAnswer);

@@ -26,16 +26,13 @@
 //   │                  │    9. Receive JSON prediction
 //   │                  │    10. Apply confidence thresholds
 //   │                  │
-//   │  (optional)      │──  11. If disease detected, ask Gemini AI
-//   │  getAdvisory()   │       for treatment recommendations
+//   │  Disease.create()│──  11. Save report to MongoDB
 //   │                  │
-//   │  Disease.create()│──  12. Save report to MongoDB
-//   │                  │
-//   │  cleanup()       │──  13. Optionally delete original image
+//   │  cleanup()       │──  12. Optionally delete original image
 //   └────┬─────────────┘       (or keep for reference)
 //        │
 //   ┌────▼────┐
-//   │ RESPONSE│─── 14. Return prediction + advisory to client
+//   │ RESPONSE│─── 13. Return prediction + preset guidance to client
 //   └─────────┘
 //
 // ============================================================
@@ -44,15 +41,9 @@ const asyncHandler = require("express-async-handler");
 const path = require("path");
 const Disease = require("../models/Disease");
 const { predictDisease, checkHealth } = require("../services/mlService");
-const {
-    getDiseaseAdvisory,
-    getFallbackAdvisory,
-    combineMLAndGeminiAdvisory,
-} = require("../services/geminiService");
 const { AppError } = require("../middleware/errorHandler");
 const { sendSuccess } = require("../utils/apiResponse");
 const { deleteUploadedFile, getUploadUrl } = require("../middleware/upload");
-const { PREDICTION } = require("../utils/constants");
 const logger = require("../utils/logger");
 
 const DEMO_USER_ID = "000000000000000000000000";
@@ -104,7 +95,6 @@ const normalizeTopPredictions = (predictions = []) => {
  *       isHealthy: false,
  *       description: "...",
  *       recommendation: "...",
- *       aiAdvisory: "...",       ← Gemini AI recommendation
  *       topPredictions: [...],
  *       imageUrl: "/uploads/disease/1707840000-abc123.jpg"
  *     }
@@ -141,76 +131,10 @@ const detectDisease = asyncHandler(async (req, res, next) => {
         const prediction = await predictDisease(imagePath);
 
         // ---------------------------------------------------
-        // Step 3: Get AI advisory from Gemini (for all users when disease detected)
-        // Requires GEMINI_API_KEY in server/.env — see README or .env.example
+        // Step 3: Keep the scan immediate. The client can request optional AI
+        // advice separately after showing the model's preset recommendation.
         // ---------------------------------------------------
-        let combinedAdvisory = null;
-        let isFallback = false;
         const isLoggedIn = !!req.user;
-        const rateLimitUserId = req.user?._id?.toString() || "guest";
-        const offlineMode = req.body.offlineMode === "true" || req.body.offlineMode === true;
-
-        if (
-            !prediction.is_healthy &&
-            !prediction.isBelowThreshold &&
-            prediction.confidence >= PREDICTION.MIN_CONFIDENCE
-        ) {
-            const diseaseData = {
-                disease: prediction.prediction,
-                confidence: prediction.confidence,
-                confidenceLevel: prediction.confidenceLevel,
-                severity: prediction.severity || "Not assessed",
-                cropType: req.body.cropType || "",
-                location: req.body.location || "",
-                season: req.body.season || "",
-                soilType: req.body.soilType || "",
-                area: req.body.area || "",
-                farmingMethod: req.body.farmingMethod || "Conventional",
-            };
-
-            const mlResult = {
-                confidence: prediction.confidence,
-                confidenceLevel: prediction.confidenceLevel,
-                is_healthy: prediction.is_healthy,
-                top_predictions: prediction.top_predictions || [],
-            };
-
-            if (offlineMode) {
-                // Offline mode — skip Gemini, use ML model fallback only
-                logger.info("Offline mode — skipping Gemini advisory");
-                const fallbackText = getFallbackAdvisory({
-                    disease: prediction.prediction,
-                    confidence: prediction.confidence,
-                    description: prediction.description,
-                    recommendation: prediction.recommendation,
-                });
-                combinedAdvisory = combineMLAndGeminiAdvisory(mlResult, fallbackText);
-                isFallback = true;
-            } else {
-                // Online mode — try Gemini, fall back on error
-                try {
-                    const geminiResult = await getDiseaseAdvisory(
-                        diseaseData,
-                        rateLimitUserId
-                    );
-                    combinedAdvisory = combineMLAndGeminiAdvisory(
-                        mlResult,
-                        geminiResult.text
-                    );
-                    combinedAdvisory.tokensUsed = geminiResult.tokensUsed;
-                } catch (aiError) {
-                    logger.warn(`Gemini advisory failed: ${aiError.message}`);
-                    const fallbackText = getFallbackAdvisory({
-                        disease: prediction.prediction,
-                        confidence: prediction.confidence,
-                        description: prediction.description,
-                        recommendation: prediction.recommendation,
-                    });
-                    combinedAdvisory = combineMLAndGeminiAdvisory(mlResult, fallbackText);
-                    isFallback = true;
-                }
-            }
-        }
 
         // ---------------------------------------------------
         // Step 4: Save detection record to MongoDB (only when logged in)
@@ -234,12 +158,11 @@ const detectDisease = asyncHandler(async (req, res, next) => {
                 description: prediction.description || "",
                 recommendation: prediction.recommendation || "",
                 topPredictions: prediction.top_predictions || [],
-                aiAdvisory: combinedAdvisory?.fullAdvisory || "",
+                aiAdvisory: "",
             });
             logger.info(
                 `Disease detection #${record._id}: "${prediction.prediction}" ` +
-                `(${prediction.confidence}%) for user ${req.user._id}` +
-                (isFallback ? " [FALLBACK advisory]" : "")
+                `(${prediction.confidence}%) for user ${req.user._id}`
             );
         } else {
             logger.info(
@@ -260,10 +183,6 @@ const detectDisease = asyncHandler(async (req, res, next) => {
             isBelowThreshold: prediction.isBelowThreshold,
             description: prediction.description,
             recommendation: prediction.recommendation,
-            aiAdvisory: combinedAdvisory?.fullAdvisory || "",
-            advisoryPreamble: combinedAdvisory?.preamble || "",
-            actionUrgency: combinedAdvisory?.actionUrgency || "normal",
-            isFallbackAdvisory: isFallback,
             topPredictions: prediction.top_predictions,
             imageUrl: imageUrl,
             farm: isLoggedIn ? (req.body.farmId || null) : null,

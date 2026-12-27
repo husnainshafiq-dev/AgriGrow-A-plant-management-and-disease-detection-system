@@ -1,0 +1,8 @@
+.disease-guidance { margin-top: 16px; padding: 16px; border: 1px solid rgba(16,185,129,.3); border-radius: 14px; background: rgba(16,185,129,.07); color: #e5e7eb; }
+.disease-guidance h3 { margin: 0 0 10px; font-size: 16px; }
+.disease-guidance ol { margin: 0 0 12px; padding-inline-start: 22px; line-height: 1.55; }
+.disease-guidance li { margin-bottom: 7px; }
+.disease-guidance p { margin: 10px 0 0; white-space: pre-wrap; }
+.disease-guidance-button { width: 100%; padding: 11px; border: 1px solid #10b981; border-radius: 9px; background: #063d35; color: #d1fae5; cursor: pointer; font-weight: 700; }
+.disease-guidance-button:disabled { opacity: .6; cursor: wait; }
+.disease-guidance-ai { margin-top: 15px; padding-top: 12px; border-top: 1px solid rgba(16,185,129,.3); }

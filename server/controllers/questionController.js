@@ -1,53 +1,12 @@
 const Question = require("../models/Question");
-const { generateQuestionAnswer } = require("../services/questionAiService");
 const asyncHandler = require("express-async-handler");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 
-const hasRealAiAnswer = (answer) => Boolean(
-    typeof answer === "string" && answer.trim() &&
-    !/^Expert AI response is currently pending\b/i.test(answer.trim())
-);
-
 const serializeQuestion = (question) => {
     const doc = question.toObject ? question.toObject() : { ...question };
-    if (!hasRealAiAnswer(doc.aiAnswer)) {
-        doc.aiAnswer = "";
-        doc.aiStatus = doc.aiStatus === "pending" ? "pending" : "unavailable";
-    } else {
-        doc.aiStatus = "ready";
-    }
+    delete doc.aiAnswer;
+    delete doc.aiStatus;
     return doc;
-};
-
-const buildQuestionPrompt = (question) => `
-You are AgriGrow Expert AI. Help this farmer in Pakistan with the question below.
-Title: "${question.title}"
-Category: "${question.category}"
-Crop: "${question.cropName || "unspecified"}"
-Location: ${question.location?.province || "unspecified"}, ${question.location?.district || "unspecified"}
-
-Farmer's question details:
-"${question.body}"
-
-Give a clear, practical answer in the language used by the farmer when possible. Explain likely causes without pretending to have inspected the crop. List safe next steps, when to consult a local agronomist, and prevention tips. If discussing pesticides, avoid unverified dosages and advise following the local product label. Keep it under 350 words.
-`;
-
-const answerQuestionWithAi = async (question, userId) => {
-    question.aiStatus = "pending";
-    question.aiAnswer = "";
-    await question.save();
-    try {
-        const answer = await generateQuestionAnswer(buildQuestionPrompt(question), userId);
-        if (!answer?.trim()) throw new Error("AI returned an empty answer");
-        question.aiAnswer = answer.trim();
-        question.aiStatus = "ready";
-    } catch (error) {
-        console.error("AI Expert consultation generation failed:", error.response?.status || error.message);
-        question.aiAnswer = "";
-        question.aiStatus = "unavailable";
-    }
-    await question.save();
-    return question.aiStatus === "ready";
 };
 
 // @desc    Get all questions with filters, search, and pagination
@@ -101,7 +60,7 @@ const getQuestions = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc    Create new question & get AI expert response
+// @desc    Submit a question for human expert and community answers
 // @route   POST /api/questions
 // @access  Private
 const createQuestion = asyncHandler(async (req, res) => {
@@ -119,11 +78,8 @@ const createQuestion = asyncHandler(async (req, res) => {
         tags: tags || [],
         cropName,
         location: { province, district },
-        isUrgent: isUrgent || false,
-        aiStatus: "pending"
+        isUrgent: isUrgent || false
     });
-
-    await answerQuestionWithAi(question, req.user._id);
 
     sendSuccess(res, 201, "Question submitted successfully", serializeQuestion(question));
 });
@@ -154,29 +110,6 @@ const getQuestion = asyncHandler(async (req, res) => {
     }
 
     sendSuccess(res, 200, "Question details retrieved", serializeQuestion(question));
-});
-
-// @desc    Retry AI generation for a question whose answer is unavailable
-// @route   POST /api/questions/:id/ai-answer
-// @access  Author or admin
-const retryAiAnswer = asyncHandler(async (req, res) => {
-    const question = await Question.findById(req.params.id);
-    if (!question) return sendError(res, 404, "Question not found");
-
-    const isOwner = question.user.toString() === req.user._id.toString();
-    const isAdmin = ["admin", "superadmin"].includes(req.user.role);
-    if (!isOwner && !isAdmin) return sendError(res, 403, "Only the author or an admin can retry this AI answer");
-
-    if (hasRealAiAnswer(question.aiAnswer)) {
-        return sendSuccess(res, 200, "AI answer already available", serializeQuestion(question));
-    }
-    if (question.aiStatus === "pending") {
-        return sendError(res, 409, "AI answer is already being generated");
-    }
-
-    const succeeded = await answerQuestionWithAi(question, req.user._id);
-    if (!succeeded) return sendError(res, 503, "AI answer is unavailable right now. Please try again later.");
-    sendSuccess(res, 200, "AI answer generated", serializeQuestion(question));
 });
 
 // @desc    Submit an answer to a question
@@ -304,7 +237,6 @@ module.exports = {
     createQuestion,
     getMyQuestions,
     getQuestion,
-    retryAiAnswer,
     postAnswer,
     acceptAnswer,
     upvoteQuestion,

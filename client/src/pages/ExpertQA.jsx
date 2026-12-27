@@ -6,7 +6,7 @@ import BookmarkButton from "../components/BookmarkButton";
 import "./ExpertQA.css";
 
 export default function ExpertQA() {
-    const { authHeaders, isAuthenticated, user } = useAuth();
+    const { authHeaders, isAuthenticated } = useAuth();
     const { t } = useLanguage();
     const [questions, setQuestions] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -31,7 +31,6 @@ export default function ExpertQA() {
     const [isUrgent, setIsUrgent] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [qaError, setQaError] = useState(null);
-    const [retryingAi, setRetryingAi] = useState(false);
 
     // Answer Input State
     const [replyBody, setReplyBody] = useState("");
@@ -122,28 +121,6 @@ export default function ExpertQA() {
         }
     };
 
-    const handleRetryAi = async () => {
-        if (!activeQuestion || retryingAi) return;
-        const questionId = activeQuestion._id;
-        setRetryingAi(true);
-        setQaError(null);
-        try {
-            const res = await fetch(`/api/questions/${questionId}/ai-answer`, {
-                method: "POST",
-                headers: authHeaders(),
-                credentials: "include"
-            });
-            if (!res.ok) setQaError(t("qaUi.retryFailed"));
-            await fetchQuestionDetail(questionId);
-            fetchQuestions();
-        } catch (err) {
-            console.error("Failed to retry AI answer:", err);
-            setQaError(t("qaUi.retryFailed"));
-        } finally {
-            setRetryingAi(false);
-        }
-    };
-
     const handleAnswerSubmit = async (e) => {
         e.preventDefault();
         if (!replyBody || !activeQuestion) return;
@@ -223,14 +200,6 @@ export default function ExpertQA() {
             console.error("Failed to accept answer:", err);
         }
     };
-
-    const aiAnswerText = activeQuestion?.aiAnswer?.trim() || "";
-    const aiAnswerReady = Boolean(aiAnswerText && !/^Expert AI response is currently pending\b/i.test(aiAnswerText));
-    const aiAnswerPending = !aiAnswerReady && activeQuestion?.aiStatus === "pending";
-    const canRetryAi = Boolean(activeQuestion && user && (
-        String(activeQuestion.user?._id || activeQuestion.user) === String(user._id || user.id) ||
-        ["admin", "superadmin"].includes(user.role)
-    ));
 
     if (!isAuthenticated) {
         return (
@@ -357,7 +326,7 @@ export default function ExpertQA() {
                                 <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "10px" }}>
                                     <button type="button" onClick={() => setAskOpen(false)} style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.05)", color: "white", cursor: "pointer" }}>Cancel</button>
                                     <button type="submit" disabled={submitting} style={{ padding: "8px 20px", borderRadius: "8px", border: "none", background: "#10b981", color: "#030712", fontWeight: 600, cursor: "pointer" }}>
-                                        {submitting ? "Analyzing Query..." : "Submit Question"}
+                                        {submitting ? t("qaUi.submitting") : t("qaUi.submit")}
                                     </button>
                                 </div>
                             </form>
@@ -456,7 +425,7 @@ export default function ExpertQA() {
                             <div className="select-prompt glass-panel">
                                 <span style={{ fontSize: "36px" }}>🔍</span>
                                 <h3>Select a Question</h3>
-                                <p>Click on any question card in the left list to view diagnostic details, AI response, and farmer replies.</p>
+                                <p>{t("qaUi.selectHint")}</p>
                             </div>
                         ) : (
                             <div className="question-detail-view glass-panel">
@@ -482,30 +451,10 @@ export default function ExpertQA() {
                                     )}
                                 </div>
 
-                                {/* AI Expert Response section */}
-                                {aiAnswerReady ? (
-                                    <div className="ai-response-box">
-                                        <div className="ai-response-header">
-                                            <span className="ai-bot-icon">🤖</span>
-                                            <h3>{t("qa.aiResponse")}</h3>
-                                            <span className="ai-expert-badge">AgriGrow Expert AI</span>
-                                        </div>
-                                        <div className="ai-response-text">
-                                            {aiAnswerText}
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="ai-response-box ai-response-unavailable" role="status">
-                                        <div className="ai-response-header">
-                                            <span className="ai-bot-icon" aria-hidden="true">{aiAnswerPending ? "⏳" : "⚠️"}</span>
-                                            <h3>{t(aiAnswerPending ? "qaUi.pending" : "qaUi.unavailable")}</h3>
-                                        </div>
-                                        <p className="ai-response-text">{t(aiAnswerPending ? "qaUi.pendingHint" : "qaUi.unavailableHint")}</p>
-                                        {!aiAnswerPending && canRetryAi && (
-                                            <button type="button" className="btn-secondary qa-retry-ai" onClick={handleRetryAi} disabled={retryingAi}>
-                                                {retryingAi ? t("qaUi.retrying") : t("qaUi.retry")}
-                                            </button>
-                                        )}
+                                {(!activeQuestion.answers || activeQuestion.answers.length === 0) && (
+                                    <div className="ai-response-box" role="status">
+                                        <div className="ai-response-header"><span aria-hidden="true">👩‍🌾</span><h3>{t("qaUi.awaitingExpert")}</h3></div>
+                                        <p className="ai-response-text">{t("qaUi.awaitingExpertHint")}</p>
                                     </div>
                                 )}
 

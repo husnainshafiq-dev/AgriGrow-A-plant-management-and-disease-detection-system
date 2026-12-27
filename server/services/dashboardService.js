@@ -411,24 +411,32 @@ const detectSeason = (month = new Date().getMonth(), lat = 30) => {
 /**
  * STEP 1: Best Crops Section Only
  */
-const buildCropsPrompt = (weather, seasonInfo, areaAcres, locationName = "") => {
+const buildCropsPrompt = (weather, seasonInfo, areaAcres, locationName = "", preferences = {}) => {
     const loc = locationName || weather?.locationName || "Pakistan";
     return `
 Act as AgriGrow AI, an expert agricultural advisor. Analyze a ${areaAcres?.toFixed(1)}-acre farm in ${loc} under these current conditions:
-- Temp: ${weather?.temperature}°C
-- Humidity: ${weather?.humidity}%
 - Season: ${seasonInfo?.seasonName}
+- Farmer-selected planting season: ${preferences.plantingSeason}
+- Soil type: ${preferences.soilType}
+- Water access: ${preferences.waterAccess}
+- Preferred crop group: ${preferences.cropGroup}
+- Main goal: ${preferences.goal}
+- Farmer-provided area: ${areaAcres} acres
+- No live weather or soil test was supplied. Do not claim to have measured them.
+- Answer language: ${{ en: "English", ur: "Urdu", pa: "Punjabi (Shahmukhi)" }[preferences.language] || "English"}
 
 Provide ONLY the following section. Do not generate disease analysis, weather tips, or financial estimates yet.
 
 ## 🌾 Best Crops to Grow Right Now
-Suggest 4-6 crops perfectly suited for these exact conditions. For each crop, include:
+Suggest 3-4 plausible crops for the farmer's selected conditions. For each crop, include:
 - **Crop name**
-- **Why it suits this location, season, and weather**
+- **Why it suits this location, season, soil, water access, and goal**
 - **Expected yield per acre**
-- **Water requirements** (considering current humidity & weather)
+- **Water requirements** (based on the farmer's water access)
 - **Growing duration** (days to harvest)
-- **Market value insight** (current demand in Pakistan)
+- **Market consideration** (do not claim live prices or demand without market data)
+
+Use the farmer's selections as constraints. State assumptions and uncertainty. Do not invent exact yields or irrigation schedules; use broad ranges only where justified and advise local verification.
 
 Keep language simple, practical, and use bullet points.
 `;
