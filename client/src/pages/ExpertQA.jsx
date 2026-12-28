@@ -451,10 +451,17 @@ export default function ExpertQA() {
                                     )}
                                 </div>
 
-                                {(!activeQuestion.answers || activeQuestion.answers.length === 0) && (
+                                {(!activeQuestion.answers || activeQuestion.answers.length === 0) && activeQuestion.status === "open" && (
                                     <div className="ai-response-box" role="status">
                                         <div className="ai-response-header"><span aria-hidden="true">👩‍🌾</span><h3>{t("qaUi.awaitingExpert")}</h3></div>
                                         <p className="ai-response-text">{t("qaUi.awaitingExpertHint")}</p>
+                                    </div>
+                                )}
+
+                                {(!activeQuestion.answers || activeQuestion.answers.length === 0) && activeQuestion.status !== "open" && (
+                                    <div className="ai-response-box" role="status">
+                                        <div className="ai-response-header"><span aria-hidden="true">✅</span><h3>Question status: {activeQuestion.status}</h3></div>
+                                        <p className="ai-response-text">This question has no answers to display.</p>
                                     </div>
                                 )}
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
@@ -12,6 +12,21 @@ export default function EventModal({ isOpen, onClose, onSave, event, fields }) {
     const [fieldId, setFieldId] = useState(event ? event.field || "" : "");
     const [cropName, setCropName] = useState(event ? event.cropName || "" : "");
     const [priority, setPriority] = useState(event ? event.priority || "medium" : "medium");
+
+    // This modal stays mounted between opens. Refresh the draft when the
+    // selected event changes so Edit always starts with the event's values.
+    useEffect(() => {
+        const nextFieldId = event?.field?._id || event?.field || "";
+        setTitle(event?.title || "");
+        setEventType(event?.eventType || "watering");
+        setStartDate(event?.startDate
+            ? new Date(event.startDate).toISOString().substring(0, 16)
+            : new Date().toISOString().substring(0, 16));
+        setDescription(event?.description || "");
+        setFieldId(typeof nextFieldId === "string" ? nextFieldId : "");
+        setCropName(event?.cropName || "");
+        setPriority(event?.priority || "medium");
+    }, [event, isOpen]);
 
     if (!isOpen) return null;
 

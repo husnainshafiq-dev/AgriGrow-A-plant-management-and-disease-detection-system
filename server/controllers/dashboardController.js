@@ -31,6 +31,22 @@ const {
 
 const { callGemini } = require("../services/geminiService");
 
+const buildFallbackCropRecommendation = ({ locationName, soilType, waterAccess, plantingSeason, cropGroup, goal, areaAcres }) => {
+    const cropByGroup = {
+        grains: ["Wheat", "Maize", "Barley"],
+        vegetables: ["Tomato", "Okra", "Onion"],
+        pulses: ["Chickpea", "Lentil", "Mung bean"],
+        oilseeds: ["Mustard", "Sunflower", "Canola"],
+        any: ["Wheat", "Chickpea", "Mustard"],
+    };
+    const crops = cropByGroup[cropGroup] || cropByGroup.any;
+    const waterNote = waterAccess === "low-water"
+        ? "Prefer drip or carefully timed irrigation and mulch where practical."
+        : `Plan irrigation around the available ${waterAccess || "water"} source and local rainfall.`;
+    const lines = crops.map((crop, index) => `${index + 1}. **${crop}** — suitable starting option for ${locationName} in the ${plantingSeason} season on ${soilType} soil. ${waterNote} Goal: ${goal}. Verify seed variety, soil test, and local market conditions with an agronomist before planting.`);
+    return ["## 🌾 Best Crops to Grow", `Built-in guidance for ${areaAcres} acres in ${locationName}. It is a planning baseline and does not replace a local soil test or live market check.`, ...lines].join("\n\n");
+};
+
 // ============================================================
 // POST /api/dashboard/fields — Save a new field
 // ============================================================
@@ -54,7 +70,7 @@ const { callGemini } = require("../services/geminiService");
  *   4. Fetches weather for the centroid
  */
 const saveField = asyncHandler(async (req, res) => {
-    const { name, description, boundary } = req.body;
+    const { name, description, locationName, season, boundary } = req.body;
 
     // Validate polygon
     if (
@@ -111,9 +127,9 @@ const saveField = asyncHandler(async (req, res) => {
             value: areaAcres,
             unit: "acres",
         },
-        locationName: weather?.locationName || "",
+        locationName: locationName?.trim() || weather?.locationName || `Farmland (${centroid.lat.toFixed(4)}°, ${centroid.lng.toFixed(4)}°)`,
         weather: weather || undefined,
-        season: seasonInfo.season,
+        season: season || seasonInfo.season,
     });
 
     logger.info(
@@ -264,8 +280,8 @@ const analyzeCrops = asyncHandler(async (req, res) => {
         if (!aiResult?.text?.trim() || ["MAX_TOKENS", "length"].includes(aiResult.finishReason)) throw new Error("Incomplete AI response");
         res.json({ success: true, data: { recommendation: { fullResponse: aiResult.text }, source: "ai" } });
     } catch (err) {
-        logger.error(`Gemini crops error: ${err.message}`);
-        throw new AppError("Crop AI is unavailable. Please try again later.", 503);
+        logger.error(`Gemini crops error; using deterministic fallback: ${err.message}`);
+        res.json({ success: true, data: { recommendation: { fullResponse: buildFallbackCropRecommendation({ locationName: locationName.trim(), areaAcres: area, soilType, waterAccess, plantingSeason, cropGroup, goal }) }, source: "fallback" } });
     }
 });
 

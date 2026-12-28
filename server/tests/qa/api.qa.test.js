@@ -329,11 +329,12 @@ describe("Crop calendar", () => {
         expect(res.status).toBe(400);
     });
 
-    test("TC-043 generate schedule degrades gracefully when AI is down (500 + friendly message)", async () => {
+    test("TC-043 generate schedule uses a built-in fallback when AI is down", async () => {
         const res = await request(app).post("/api/calendar/generate").set(bearer(farmerA))
             .send({ cropName: "Wheat", plantingDate: inDays(0) });
-        expect(res.status).toBe(500);
-        expect(res.body.error).toMatch(/add events manually/i);
+        expect(res.status).toBe(200);
+        expect(res.body.data).toHaveLength(6);
+        expect(res.body.message).toMatch(/built-in fallback/i);
     });
 
     test("TC-044 a user cannot create an event owned by another user (mass assignment)", async () => {
@@ -452,12 +453,14 @@ describe("Crop planner AI request", () => {
         expect(geminiService.callGemini.mock.calls[0][0]).toMatch(/Lahore/);
 
         const unavailable = await request(app).post("/api/dashboard/analyze/crops").send(choices);
-        expect(unavailable.status).toBe(503);
-        expect(unavailable.body.data?.recommendation).toBeUndefined();
+        expect(unavailable.status).toBe(200);
+        expect(unavailable.body.data.source).toBe("fallback");
+        expect(unavailable.body.data.recommendation.fullResponse).toMatch(/Best Crops to Grow/);
 
         geminiService.callGemini.mockResolvedValueOnce({ text: "Partial suggestion", finishReason: "length" });
         const partial = await request(app).post("/api/dashboard/analyze/crops").send(choices);
-        expect(partial.status).toBe(503);
+        expect(partial.status).toBe(200);
+        expect(partial.body.data.source).toBe("fallback");
     });
 });
 

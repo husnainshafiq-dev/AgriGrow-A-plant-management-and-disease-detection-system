@@ -14,6 +14,22 @@ const pickEditableFields = (body = {}) => {
     return data;
 };
 
+const buildFallbackSchedule = (cropName, plantingDate, fieldId = null, farmId = null) => {
+    const template = [
+        ["Inspect newly planted field", "inspection", 3, "Check emergence, soil moisture, and early pest symptoms.", "medium"],
+        ["Watering fields", "watering", 7, "Irrigate according to soil moisture and local weather conditions.", "high"],
+        ["Apply balanced fertilizer", "fertilizer", 15, "Apply a crop-appropriate fertilizer after checking soil and crop condition.", "medium"],
+        ["Scout for pests and disease", "pesticide", 30, "Inspect leaves and stems before applying any crop protection product.", "medium"],
+        ["Mid-season crop inspection", "inspection", 60, "Review growth, weeds, irrigation, and signs of nutrient stress.", "medium"],
+        ["Harvest readiness inspection", "harvest", 90, "Check maturity indicators and confirm a suitable harvest window.", "high"],
+    ];
+    return template.map(([title, eventType, daysAfterPlanting, description, priority]) => {
+        const eventDate = new Date(plantingDate);
+        eventDate.setDate(eventDate.getDate() + daysAfterPlanting);
+        return { title: `${title} — ${cropName}`, eventType, description, cropName, daysAfterPlanting, startDate: eventDate, endDate: eventDate, priority, isAllDay: true, field: fieldId || null, farm: farmId || null };
+    });
+};
+
 // @desc    Get calendar events for user
 // @route   GET /api/calendar
 // @access  Private
@@ -63,9 +79,12 @@ const createEvent = asyncHandler(async (req, res) => {
 // @route   PUT /api/calendar/:id
 // @access  Private
 const updateEvent = asyncHandler(async (req, res) => {
+    const editable = pickEditableFields(req.body);
+    if (editable.startDate) editable.startDate = new Date(editable.startDate);
+    if (editable.endDate) editable.endDate = new Date(editable.endDate);
     const event = await CropCalendar.findOneAndUpdate(
         { _id: req.params.id, user: req.user._id },
-        pickEditableFields(req.body),
+        editable,
         { new: true, runValidators: true }
     );
 
@@ -241,8 +260,8 @@ Allowed eventType values: "watering", "fertilizer", "pesticide", "harvest", "sow
 
         sendSuccess(res, 200, "AI schedule generated successfully", parsedEvents);
     } catch (err) {
-        console.error("Gemini calendar generation failed:", err);
-        return sendError(res, 500, "Failed to generate calendar events using AI. Please add events manually.");
+        console.error("Gemini calendar generation failed; using deterministic fallback:", err);
+        sendSuccess(res, 200, "Calendar schedule generated with the built-in fallback", buildFallbackSchedule(cropName, start, fieldId, farmId));
     }
 });
 

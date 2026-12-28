@@ -1170,6 +1170,8 @@ export default function Dashboard({ onBack, isOnline }) {
                 headers: { "Content-Type": "application/json", ...authHeaders() },
                 body: JSON.stringify({
                     name,
+                    locationName: selectedLand?.locationName || weather?.locationName || `Farmland (${centroid.lat.toFixed(4)}°, ${centroid.lng.toFixed(4)}°)`,
+                    season: seasonInfo?.season || "rabi",
                     boundary: { type: "Polygon", coordinates: geoCoords },
                 }),
             });
@@ -1231,7 +1233,7 @@ export default function Dashboard({ onBack, isOnline }) {
                 method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(payload),
             });
             const data = await res.json();
-            if (!res.ok || data?.data?.source !== "ai" || !data?.data?.recommendation?.fullResponse?.trim()) throw new Error("AI response unavailable");
+            if (!res.ok || !["ai", "fallback"].includes(data?.data?.source) || !data?.data?.recommendation?.fullResponse?.trim()) throw new Error("Crop recommendation unavailable");
             setAiCrops(data.data);
         } catch (err) {
             setCropAdviceError(t("dashboardUi.cropUnavailable"));
